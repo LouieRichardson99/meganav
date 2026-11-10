@@ -2,16 +2,16 @@
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
-using Our.Umbraco.Meganav.Models;
-using Our.Umbraco.Meganav.PropertyEditors;
-using Our.Umbraco.Meganav.PublishedContent;
+using Umbraco.Community.Meganav.Models;
+using Umbraco.Community.Meganav.PropertyEditors;
+using Umbraco.Community.Meganav.PublishedContent;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Extensions;
 
-namespace Our.Umbraco.Meganav.ValueConverters
+namespace Umbraco.Community.Meganav.ValueConverters
 {
     internal class MeganavValueConverter : PropertyValueConverterBase
     {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.Serialization;
 using Umbraco.Cms.Core;
 
-namespace Our.Umbraco.Meganav.Models
+namespace Umbraco.Community.Meganav.Models
 {
     [DataContract]
     internal class MeganavEntity : IMeganavEntity

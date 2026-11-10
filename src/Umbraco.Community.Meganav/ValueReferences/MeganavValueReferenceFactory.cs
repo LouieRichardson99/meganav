@@ -1,11 +1,11 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
-using Our.Umbraco.Meganav.Models;
+using Umbraco.Community.Meganav.Models;
 using Umbraco.Cms.Core.Models.Editors;
 using Umbraco.Cms.Core.PropertyEditors;
 
-namespace Our.Umbraco.Meganav.ValueReferences
+namespace Umbraco.Community.Meganav.ValueReferences
 {
     internal class MeganavValueReferenceFactory : IDataValueReferenceFactory, IDataValueReference
     {

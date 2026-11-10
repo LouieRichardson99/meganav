@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using Umbraco.Cms.Core;
 
-namespace Our.Umbraco.Meganav.Models
+namespace Umbraco.Community.Meganav.Models
 {
     internal interface IMeganavEntity
     {

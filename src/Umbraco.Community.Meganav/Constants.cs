@@ -1,6 +1,6 @@
 ﻿using System;
 
-namespace Our.Umbraco.Meganav
+namespace Umbraco.Community.Meganav
 {
     internal class Constants
     {

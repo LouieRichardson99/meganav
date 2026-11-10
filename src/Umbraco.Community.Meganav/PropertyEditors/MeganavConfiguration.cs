@@ -1,8 +1,8 @@
 ﻿using System.Collections.Generic;
-using Our.Umbraco.Meganav.Models;
+using Umbraco.Community.Meganav.Models;
 using Umbraco.Cms.Core.PropertyEditors;
 
-namespace Our.Umbraco.Meganav.PropertyEditors
+namespace Umbraco.Community.Meganav.PropertyEditors
 {
     internal class MeganavConfiguration
     {

@@ -4,7 +4,7 @@ using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
 
-namespace Our.Umbraco.Meganav.Migrations
+namespace Umbraco.Community.Meganav.Migrations
 {
     internal class LegacyDataTypeChangingHandler : INotificationHandler<DataTypeSavingNotification>
     {

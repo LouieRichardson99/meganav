@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace Our.Umbraco.Meganav.Models
+namespace Umbraco.Community.Meganav.Models
 {
     public interface IMeganavItemType
     {

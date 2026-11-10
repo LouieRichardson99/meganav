@@ -4,13 +4,13 @@ using System.Linq;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Our.Umbraco.Meganav.Models;
+using Umbraco.Community.Meganav.Models;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
 
-namespace Our.Umbraco.Meganav.Migrations
+namespace Umbraco.Community.Meganav.Migrations
 {
     internal class LegacyValueMigrator
     {

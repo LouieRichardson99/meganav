@@ -1,10 +1,10 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using Our.Umbraco.Meganav.Models;
+using Umbraco.Community.Meganav.Models;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.PropertyEditors;
 
-namespace Our.Umbraco.Meganav.PropertyEditors
+namespace Umbraco.Community.Meganav.PropertyEditors
 {
     internal class MeganavConfigurationEditor : ConfigurationEditor<MeganavConfiguration>
     {

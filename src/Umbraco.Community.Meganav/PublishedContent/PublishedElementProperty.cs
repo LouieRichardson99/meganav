@@ -2,7 +2,7 @@
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors;
 
-namespace Our.Umbraco.Meganav.PublishedContent
+namespace Umbraco.Community.Meganav.PublishedContent
 {
     internal class PublishedElementProperty : IPublishedProperty
     {

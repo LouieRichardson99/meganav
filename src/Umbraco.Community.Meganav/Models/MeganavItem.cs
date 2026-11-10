@@ -2,7 +2,7 @@
 using System.Runtime.Serialization;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
-namespace Our.Umbraco.Meganav.Models
+namespace Umbraco.Community.Meganav.Models
 {
     [DataContract]
     internal class MeganavItem : IMeganavItem

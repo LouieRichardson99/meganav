@@ -3,7 +3,7 @@ using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
 
-namespace Our.Umbraco.Meganav.Migrations
+namespace Umbraco.Community.Meganav.Migrations
 {
     public class LegacyMigrationComposer : IComposer
     {

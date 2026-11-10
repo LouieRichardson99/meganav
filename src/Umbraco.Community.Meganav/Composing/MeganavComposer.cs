@@ -1,10 +1,10 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
-using Our.Umbraco.Meganav.PublishedContent;
-using Our.Umbraco.Meganav.ValueReferences;
+using Umbraco.Community.Meganav.PublishedContent;
+using Umbraco.Community.Meganav.ValueReferences;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 
-namespace Our.Umbraco.Meganav.Composing
+namespace Umbraco.Community.Meganav.Composing
 {
     public class MeganavComposer : IComposer
     {

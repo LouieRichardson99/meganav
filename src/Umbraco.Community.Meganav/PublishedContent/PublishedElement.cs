@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
-namespace Our.Umbraco.Meganav.PublishedContent
+namespace Umbraco.Community.Meganav.PublishedContent
 {
     internal class PublishedElement : IPublishedElement
     {

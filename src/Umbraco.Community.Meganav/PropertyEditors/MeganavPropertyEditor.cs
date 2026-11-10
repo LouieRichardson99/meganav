@@ -2,7 +2,7 @@
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.PropertyEditors;
 
-namespace Our.Umbraco.Meganav.PropertyEditors
+namespace Umbraco.Community.Meganav.PropertyEditors
 {
     [DataEditor(Constants.PropertyEditorAlias, Constants.PropertyEditorName, Group = "pickers")]
     internal class MeganavPropertyEditor : DataEditor

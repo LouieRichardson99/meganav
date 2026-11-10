@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Our.Umbraco.Meganav.Models;
+using Umbraco.Community.Meganav.Models;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Editors;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -12,7 +12,7 @@ using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Extensions;
 
-namespace Our.Umbraco.Meganav.PropertyEditors
+namespace Umbraco.Community.Meganav.PropertyEditors
 {
     internal class MeganavValueEditor : DataValueEditor
     {
