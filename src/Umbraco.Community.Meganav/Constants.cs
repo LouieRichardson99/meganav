@@ -1,11 +1,6 @@
-﻿using System;
+namespace Umbraco.Community.Meganav;
 
-namespace Umbraco.Community.Meganav
+public class Constants
 {
-    internal class Constants
-    {
-        public const string PropertyEditorAlias = "Our.Umbraco.Meganav";
-
-        public const string PropertyEditorName = "Meganav";
-    }
+    public const string PropertyEditorAlias = "Umbraco.Community.Meganav";
 }

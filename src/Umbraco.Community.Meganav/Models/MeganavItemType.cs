@@ -1,34 +1,27 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Runtime.Serialization;
+using System.Text.Json.Serialization;
 
-namespace Umbraco.Community.Meganav.Models
+namespace Umbraco.Community.Meganav.Models;
+
+internal class MeganavItemType
 {
-    [DataContract]
-    internal class MeganavItemType : IMeganavItemType
-    {
-        [DataMember(Name = "id")]
-        public Guid Id { get; set; }
+    [JsonPropertyName("id")]
+    public Guid Id { get; set; }
 
-        [DataMember(Name = "name")]
-        public string Name { get; set; }
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
 
-        [DataMember(Name = "alias")]
-        public string Alias { get; set; }
+    [JsonPropertyName("alias")]
+    public string Alias { get; set; } = string.Empty;
 
-        [DataMember(Name = "icon")]
-        public string Icon { get; set; }
+    [JsonPropertyName("icon")]
+    public string? Icon { get; set; }
 
-        [DataMember(Name = "view")]
-        public string View { get; set; }
+    [JsonPropertyName("settingsType")]
+    public Guid? SettingsType { get; set; }
 
-        [DataMember(Name = "settingsType")]
-        public Guid? SettingsType { get; set; }
+    [JsonPropertyName("allowAtRoot")]
+    public bool AllowAtRoot { get; set; } = true;
 
-        [DataMember(Name = "allowAtRoot")]
-        public bool AllowAtRoot { get; set; } = true;
-
-        [DataMember(Name = "allowedTypes")]
-        public IEnumerable<Guid> AllowedTypes { get; set; } = new List<Guid>();
-    }
+    [JsonPropertyName("allowedTypes")]
+    public IEnumerable<Guid> AllowedTypes { get; set; } = [];
 }

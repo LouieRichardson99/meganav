@@ -1,152 +1,193 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using Newtonsoft.Json;
-using Umbraco.Community.Meganav.Models;
-using Umbraco.Community.Meganav.PropertyEditors;
-using Umbraco.Community.Meganav.PublishedContent;
+using Umbraco.Cms.Core.DeliveryApi;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.PropertyEditors.DeliveryApi;
+using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Serialization;
 using Umbraco.Cms.Core.Web;
+using Umbraco.Community.Meganav.Models;
+using Umbraco.Community.Meganav.Models.DeliveryApi;
+using Umbraco.Community.Meganav.PropertyEditors;
+using Umbraco.Community.Meganav.PublishedContent;
 using Umbraco.Extensions;
+using static Umbraco.Cms.Core.Constants;
 
-namespace Umbraco.Community.Meganav.ValueConverters
+namespace Umbraco.Community.Meganav.ValueConverters;
+
+internal class MeganavValueConverter : PropertyValueConverterBase, IDeliveryApiPropertyValueConverter
 {
-    internal class MeganavValueConverter : PropertyValueConverterBase
+    private readonly IPublishedUrlProvider _publishedUrlProvider;
+    private readonly IApiContentNameProvider _apiContentNameProvider;
+    private readonly IUmbracoContextFactory _umbracoContextFactory;
+    private readonly IJsonSerializer _jsonSerializer;
+    private readonly PublishedElementFactory _publishedElementFactory;
+    private readonly IApiElementBuilder _apiElementBuilder;
+    private readonly IPublishedContentTypeCache _publishedContentTypeCache;
+
+    public MeganavValueConverter(IPublishedUrlProvider publishedUrlProvider, IApiContentNameProvider apiContentNameProvider, IUmbracoContextFactory umbracoContextFactory, IJsonSerializer jsonSerializer, PublishedElementFactory publishedElementFactory, IApiElementBuilder apiElementBuilder, IPublishedContentTypeCache publishedContentTypeCache)
     {
-        private readonly IPublishedUrlProvider _publishedUrlProvider;
-        private readonly IVariationContextAccessor _variationContextAccessor;
-        private readonly IUmbracoContextFactory _umbracoContextFactory;
-        private readonly PublishedElementFactory _publishedElementFactory;
+        _publishedUrlProvider = publishedUrlProvider;
+        _apiContentNameProvider = apiContentNameProvider;
+        _umbracoContextFactory = umbracoContextFactory;
+        _jsonSerializer = jsonSerializer;
+        _publishedElementFactory = publishedElementFactory;
+        _apiElementBuilder = apiElementBuilder;
+        _publishedContentTypeCache = publishedContentTypeCache;
+    }
 
-        private MeganavConfiguration _config;
+    public override bool IsConverter(IPublishedPropertyType propertyType)
+    {
+        return propertyType.EditorAlias.Equals(Constants.PropertyEditorAlias);
+    }
 
-        public MeganavValueConverter(IPublishedUrlProvider publishedUrlProvider, IVariationContextAccessor variationContextAccessor, IUmbracoContextFactory umbracoContextFactory, PublishedElementFactory publishedElementFactory)
+    public override Type GetPropertyValueType(IPublishedPropertyType propertyType)
+    {
+        return typeof(IEnumerable<MeganavItem>);
+    }
+
+    public override PropertyCacheLevel GetPropertyCacheLevel(IPublishedPropertyType propertyType)
+    {
+        return PropertyCacheLevel.Elements;
+    }
+
+    public override object? ConvertIntermediateToObject(IPublishedElement owner, IPublishedPropertyType propertyType, PropertyCacheLevel referenceCacheLevel, object? inter, bool preview)
+    {
+        return ConvertItems(propertyType, inter, preview);
+    }
+
+    public PropertyCacheLevel GetDeliveryApiPropertyCacheLevel(IPublishedPropertyType propertyType)
+    {
+        return GetPropertyCacheLevel(propertyType);
+    }
+
+    public Type GetDeliveryApiPropertyValueType(IPublishedPropertyType propertyType)
+    {
+        return typeof(IEnumerable<MeganavApiItem>);
+    }
+
+    public object? ConvertIntermediateToDeliveryApiObject(IPublishedElement owner, IPublishedPropertyType propertyType, PropertyCacheLevel referenceCacheLevel, object? inter, bool preview, bool expanding)
+    {
+        return ConvertItems(propertyType, inter, preview).Select(ToApiItem).ToArray();
+    }
+
+    private IEnumerable<MeganavItem> ConvertItems(IPublishedPropertyType propertyType, object? inter, bool preview)
+    {
+        if ((inter is string value) == false)
         {
-            _publishedUrlProvider = publishedUrlProvider;
-            _variationContextAccessor = variationContextAccessor;
-            _umbracoContextFactory = umbracoContextFactory;
-            _publishedElementFactory = publishedElementFactory;
+            return [];
         }
 
-        public override bool IsConverter(IPublishedPropertyType propertyType)
+        var entities = _jsonSerializer.Deserialize<IEnumerable<MeganavEntity>>(value);
+
+        if (entities == null)
         {
-            return propertyType.EditorAlias.Equals(Constants.PropertyEditorAlias);
+            return [];
         }
 
-        public override Type GetPropertyValueType(IPublishedPropertyType propertyType)
-        {
-            return typeof(IEnumerable<IMeganavItem>);
-        }
+        var config = propertyType.DataType.ConfigurationAs<MeganavConfiguration>() ?? new MeganavConfiguration();
 
-        public override object ConvertIntermediateToObject(IPublishedElement owner, IPublishedPropertyType propertyType, PropertyCacheLevel referenceCacheLevel, object inter, bool preview)
+        using (var context = _umbracoContextFactory.EnsureUmbracoContext())
         {
-            EnsureConfiguration(propertyType);
+            var items = BuildItems(context.UmbracoContext, config, entities, preview, null).ToArray();
 
-            if (!(inter is string value))
+            if (config.MaxItems.HasValue == true)
             {
-                return Enumerable.Empty<IMeganavItem>();
+                return items.Take(config.MaxItems.Value).ToArray();
             }
 
-            var entities = JsonConvert.DeserializeObject<IEnumerable<MeganavEntity>>(value);
+            return items;
+        }
+    }
 
-            using (var context = _umbracoContextFactory.EnsureUmbracoContext())
+    private MeganavApiItem ToApiItem(MeganavItem item)
+    {
+        return new MeganavApiItem
+        {
+            Title = item.Title,
+            Url = item.Url,
+            Target = item.Target,
+            ItemType = item.ItemType,
+            Settings = item.Settings != null ? _apiElementBuilder.Build(item.Settings) : null,
+            Children = item.Children.Select(ToApiItem).ToArray(),
+        };
+    }
+
+    private IEnumerable<MeganavItem> BuildItems(IUmbracoContext umbracoContext, MeganavConfiguration config, IEnumerable<MeganavEntity> entities, bool preview, MeganavItemType? parentType, int level = 0)
+    {
+        foreach (var entity in entities)
+        {
+            if (entity.Visible == false)
             {
-                var items = BuildItems(context.UmbracoContext, entities);
+                continue;
+            }
 
-                if (_config.MaxItems.HasValue == true)
+            var itemType = entity.ItemTypeId != null
+                ? config.ItemTypes.FirstOrDefault(x => x.Id == entity.ItemTypeId.Value)
+                : config.ItemTypes.Count() == 1 ? config.ItemTypes.First() : null;
+
+            if (itemType != null && IsAllowed(itemType, parentType, level) == false)
+            {
+                continue;
+            }
+
+            var item = new MeganavItem
+            {
+                Title = entity.Title,
+                Url = entity.Url,
+                Target = entity.Target,
+                Level = level,
+                ItemType = itemType?.Alias,
+                Udi = entity.Udi,
+            };
+
+            if (itemType?.SettingsType != null && entity.Settings != null)
+            {
+                var contentType = _publishedContentTypeCache.Get(PublishedItemType.Element, itemType.SettingsType.Value);
+
+                if (contentType?.IsElement == true)
                 {
-                    return items.Take(_config.MaxItems.Value);
+                    item.Settings = _publishedElementFactory.CreateElement(contentType, entity.Settings, preview);
                 }
-
-                return items;
             }
-        }
 
-        private IEnumerable<MeganavItem> BuildItems(IUmbracoContext umbracoContext, IEnumerable<MeganavEntity> entities, int level = 0)
-        {
-            foreach (var entity in entities)
+            if (entity.Udi != null)
             {
-                if (entity.Visible == false)
+                var culture = umbracoContext.PublishedRequest?.Culture;
+
+                var content = entity.Udi.EntityType == UdiEntityType.Media
+                    ? umbracoContext.Media?.GetById(preview, entity.Udi.Guid)
+                    : umbracoContext.Content?.GetById(preview, entity.Udi.Guid);
+
+                if (content == null)
                 {
                     continue;
                 }
 
-                var item = new MeganavItem
+                if (string.IsNullOrWhiteSpace(entity.Title) == true)
                 {
-                    Title = entity.Title,
-                    Url = entity.Url,
-                    Target = entity.Target,
-                    Level = level
-                };
-
-                if (entity.ItemTypeId != null)
-                {
-                    var itemType = _config.ItemTypes.FirstOrDefault(x => x.Id == entity.ItemTypeId.Value);
-
-                    if (itemType != null)
-                    {
-                        if (itemType.AllowAtRoot == false && level == 0)
-                        {
-                            continue;
-                        }
-
-                        item.ItemType = itemType;
-
-                        if (itemType.SettingsType.HasValue && entity.Settings != null)
-                        {
-                            var contentType = umbracoContext.Content.GetContentType(itemType.SettingsType.Value);
-
-                            if (contentType?.IsElement == true)
-                            {
-                                item.Settings = _publishedElementFactory.CreateElement(contentType, entity.Settings);
-                            }
-                        }
-
-                        if (itemType.AllowedTypes.Any() == true)
-                        {
-                            item.Children = item.Children.Where(x => itemType.AllowedTypes.Any(t => t == x.ItemType.Id));
-                        }
-                    }
+                    item.Title = _apiContentNameProvider.GetName(content);
                 }
 
-                if (entity.Udi != null)
-                {
-                    var culture = umbracoContext.PublishedRequest?.Culture;
-
-                    var content = umbracoContext.Content.GetById(entity.Udi);
-
-                    if (content == null)
-                    {
-                        continue;
-                    }
-
-                    if (string.IsNullOrWhiteSpace(entity.Title) == true)
-                    {
-                        item.Title = content.Name(_variationContextAccessor, culture);
-                    }
-
-                    item.Url = content.Url(_publishedUrlProvider, culture);
-
-                    item.Content = content;
-                }
-
-                if (entity.Children != null)
-                {
-                    item.Children = BuildItems(umbracoContext, entity.Children, level + 1);
-                }
-
-                yield return item;
+                item.Url = content.Url(_publishedUrlProvider, culture);
             }
-        }
 
-        private void EnsureConfiguration(IPublishedPropertyType propertyType)
-        {
-            if (_config == null)
+            if (entity.Children != null)
             {
-                _config = propertyType.DataType.ConfigurationAs<MeganavConfiguration>();
+                item.Children = BuildItems(umbracoContext, config, entity.Children, preview, itemType, level + 1).ToArray();
             }
+
+            yield return item;
         }
+    }
+
+    private static bool IsAllowed(MeganavItemType itemType, MeganavItemType? parentType, int level)
+    {
+        if (level == 0)
+        {
+            return itemType.AllowAtRoot;
+        }
+
+        return parentType == null || parentType.AllowedTypes.Any() == false || parentType.AllowedTypes.Contains(itemType.Id);
     }
 }

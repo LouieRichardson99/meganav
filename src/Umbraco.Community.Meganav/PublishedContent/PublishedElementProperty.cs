@@ -1,37 +1,42 @@
-﻿using System;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors;
 
-namespace Umbraco.Community.Meganav.PublishedContent
+namespace Umbraco.Community.Meganav.PublishedContent;
+
+internal class PublishedElementProperty : PublishedPropertyBase
 {
-    internal class PublishedElementProperty : IPublishedProperty
+    private readonly object? _sourceValue;
+    private readonly Lazy<object?> _interValue;
+    private readonly Lazy<object?> _objectValue;
+    private readonly Lazy<object?> _deliveryApiValue;
+
+    public PublishedElementProperty(IPublishedPropertyType propertyType, IPublishedElement owner, object? value, bool isPreview) : base(propertyType, PropertyCacheLevel.None)
     {
-        private readonly Lazy<object> _sourceValue;
-        private readonly Lazy<object> _objectValue;
-        private readonly Lazy<object> _xpathValue;
+        _sourceValue = value;
+        _interValue = new Lazy<object?>(() => PropertyType.ConvertSourceToInter(owner, _sourceValue, isPreview));
+        _objectValue = new Lazy<object?>(() => PropertyType.ConvertInterToObject(owner, ReferenceCacheLevel, _interValue.Value, isPreview));
+        _deliveryApiValue = new Lazy<object?>(() => PropertyType.ConvertInterToDeliveryApiObject(owner, ReferenceCacheLevel, _interValue.Value, isPreview, false));
+    }
 
-        public PublishedElementProperty(IPublishedPropertyType propertyType, IPublishedElement owner, string alias, object value, bool isPreview)
-        {
-            Alias = alias;
-            PropertyType = propertyType;
+    public override object? GetSourceValue(string? culture = null, string? segment = null)
+    {
+        return _sourceValue;
+    }
 
-            _sourceValue = new Lazy<object>(() => PropertyType.ConvertSourceToInter(owner, value, isPreview));
-            _objectValue = new Lazy<object>(() => PropertyType.ConvertInterToObject(owner, PropertyCacheLevel.None, _sourceValue.Value, isPreview));
-            _xpathValue = new Lazy<object>(() => PropertyType.ConvertInterToXPath(owner, PropertyCacheLevel.None, _sourceValue.Value, isPreview));
-        }
+    public override object? GetValue(string? culture = null, string? segment = null)
+    {
+        return _objectValue.Value;
+    }
 
-        public string Alias { get; }
+    public override object? GetDeliveryApiValue(bool expanding, string? culture = null, string? segment = null)
+    {
+        return _deliveryApiValue.Value;
+    }
 
-        public IPublishedPropertyType PropertyType { get; }
-
-        public object GetSourceValue(string culture = null, string segment = null) => _sourceValue.Value;
-
-        public object GetDeliveryApiValue(bool expanding, string culture = null, string segment = null) => _objectValue.Value;
-
-        public object GetValue(string culture = null, string segment = null) => _objectValue.Value;
-
-        public object GetXPathValue(string culture = null, string segment = null) => _xpathValue.Value;
-
-        public bool HasValue(string culture = null, string segment = null) => _sourceValue != null;
+    public override bool HasValue(string? culture = null, string? segment = null)
+    {
+        return PropertyType.IsValue(_sourceValue, PropertyValueLevel.Source)
+            ?? PropertyType.IsValue(_objectValue.Value, PropertyValueLevel.Object)
+            ?? false;
     }
 }

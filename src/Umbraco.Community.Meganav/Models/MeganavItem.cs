@@ -1,36 +1,32 @@
-﻿using System.Collections.Generic;
-using System.Runtime.Serialization;
+using System.Text.Json.Serialization;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
-namespace Umbraco.Community.Meganav.Models
+namespace Umbraco.Community.Meganav.Models;
+
+public class MeganavItem
 {
-    [DataContract]
-    internal class MeganavItem : IMeganavItem
-    {
-        [DataMember(Name = "title")]
-        public string Title { get; set; }
+    [JsonPropertyName("title")]
+    public string? Title { get; set; }
 
-        [DataMember(Name = "url")]
-        public string Url { get; set; }
+    [JsonPropertyName("url")]
+    public string? Url { get; set; }
 
-        [DataMember(Name = "target")]
-        public string Target { get; set; }
+    [JsonPropertyName("target")]
+    public string? Target { get; set; }
 
-        [DataMember(Name = "level")]
-        public int Level { get; set; }
+    [JsonPropertyName("level")]
+    public int Level { get; set; }
 
-        [DataMember(Name = "itemType")]
-        public IMeganavItemType ItemType { get; set; }
+    [JsonPropertyName("itemType")]
+    public string? ItemType { get; set; }
 
-        [DataMember(Name = "content")]
-        public IPublishedContent Content { get; set; }
+    [JsonPropertyName("udi")]
+    public GuidUdi? Udi { get; set; }
 
-        [DataMember(Name = "settings")]
-        public IPublishedElement Settings { get; set; }
+    [JsonPropertyName("settings")]
+    public IPublishedElement? Settings { get; set; }
 
-        [DataMember(Name = "children")]
-        public IEnumerable<MeganavItem> Children { get; set; } = new List<MeganavItem>();
-
-        IEnumerable<IMeganavItem> IMeganavItem.Children => Children;
-    }
+    [JsonPropertyName("children")]
+    public IEnumerable<MeganavItem> Children { get; set; } = [];
 }

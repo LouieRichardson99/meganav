@@ -1,25 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
-namespace Umbraco.Community.Meganav.PublishedContent
+namespace Umbraco.Community.Meganav.PublishedContent;
+
+internal class PublishedElement : IPublishedElement
 {
-    internal class PublishedElement : IPublishedElement
+    public PublishedElement(Guid key, IPublishedContentType contentType)
     {
-        public PublishedElement(Guid key, IPublishedContentType contentType, IEnumerable<IPublishedProperty> properties)
-        {
-            Key = key;
-            ContentType = contentType;
-            Properties = properties;
-        }
+        Key = key;
+        ContentType = contentType;
+    }
 
-        public Guid Key { get; }
+    public Guid Key { get; }
 
-        public IPublishedContentType ContentType { get; }
+    public IPublishedContentType ContentType { get; }
 
-        public IEnumerable<IPublishedProperty> Properties { get; }
+    public IEnumerable<IPublishedProperty> Properties { get; set; } = [];
 
-        public IPublishedProperty GetProperty(string alias) => Properties.FirstOrDefault(x => x.PropertyType.Alias == alias);
+    public IPublishedProperty? GetProperty(string alias)
+    {
+        return Properties.FirstOrDefault(x => x.Alias == alias);
     }
 }

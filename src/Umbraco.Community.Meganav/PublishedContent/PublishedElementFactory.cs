@@ -1,50 +1,41 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
 using Umbraco.Cms.Core.Models.PublishedContent;
 
-namespace Umbraco.Community.Meganav.PublishedContent
+namespace Umbraco.Community.Meganav.PublishedContent;
+
+internal class PublishedElementFactory
 {
-    internal class PublishedElementFactory
+    private readonly IPublishedModelFactory _modelFactory;
+
+    public PublishedElementFactory(IPublishedModelFactory modelFactory)
     {
-        private readonly IPublishedModelFactory _modelFactory;
+        _modelFactory = modelFactory;
+    }
 
-        public PublishedElementFactory(IPublishedModelFactory modelFactory)
+    public IPublishedElement CreateElement(IPublishedContentType contentType, IDictionary<string, object?> values, bool isPreview = false)
+    {
+        var key = EnsureKey(values);
+
+        var element = new PublishedElement(key, contentType);
+
+        element.Properties = contentType.PropertyTypes
+            .Select(x => new PublishedElementProperty(x, element, values.TryGetValue(x.Alias, out var value) ? value : null, isPreview))
+            .ToArray();
+
+        return _modelFactory.CreateModel(element);
+    }
+
+    private Guid EnsureKey(IDictionary<string, object?> values)
+    {
+        if (values.TryGetValue("key", out object? idValue) == true)
         {
-            _modelFactory = modelFactory;
-        }
+            values.Remove("key");
 
-        public IPublishedElement CreateElement(IPublishedContentType contentType, IDictionary<string, object> values, bool isPreview = false)
-        {
-            var key = EnsureKey(values);
-
-            var properties = values?.Select(x =>
+            if (Guid.TryParse(idValue?.ToString(), out Guid id) == true)
             {
-                var propertyType = contentType.GetPropertyType(x.Key);
-
-                return new PublishedElementProperty(propertyType, null, x.Key, x.Value, isPreview);
-            });
-
-            IPublishedElement element = new PublishedElement(key, contentType, properties);
-
-            element = _modelFactory.CreateModel(element);
-
-            return element;
-        }
-
-        private Guid EnsureKey(IDictionary<string, object> values)
-        {
-            if (values.TryGetValue("key", out object idValue) == true)
-            {
-                values.Remove("key");
-
-                if (Guid.TryParse(idValue?.ToString(), out Guid id) == true)
-                {
-                    return id;
-                }
+                return id;
             }
-
-            return Guid.NewGuid();
         }
+
+        return Guid.NewGuid();
     }
 }

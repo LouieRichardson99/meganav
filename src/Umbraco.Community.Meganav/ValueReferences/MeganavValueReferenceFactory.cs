@@ -1,48 +1,63 @@
-﻿using System.Collections.Generic;
-using System.Linq;
-using Newtonsoft.Json;
-using Umbraco.Community.Meganav.Models;
 using Umbraco.Cms.Core.Models.Editors;
 using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.Serialization;
+using Umbraco.Community.Meganav.Models;
 
-namespace Umbraco.Community.Meganav.ValueReferences
+namespace Umbraco.Community.Meganav.ValueReferences;
+
+internal class MeganavValueReferenceFactory : IDataValueReferenceFactory, IDataValueReference
 {
-    internal class MeganavValueReferenceFactory : IDataValueReferenceFactory, IDataValueReference
+    private readonly IJsonSerializer _jsonSerializer;
+
+    public MeganavValueReferenceFactory(IJsonSerializer jsonSerializer)
     {
-        public bool IsForEditor(IDataEditor dataEditor) => dataEditor.Alias.Equals(Constants.PropertyEditorAlias);
+        _jsonSerializer = jsonSerializer;
+    }
 
-        public IDataValueReference GetDataValueReference() => this;
+    public bool IsForEditor(IDataEditor? dataEditor)
+    {
+        return dataEditor?.Alias.Equals(Constants.PropertyEditorAlias) == true;
+    }
 
-        public IEnumerable<UmbracoEntityReference> GetReferences(object value)
+    public IDataValueReference GetDataValueReference()
+    {
+        return this;
+    }
+
+    public IEnumerable<UmbracoEntityReference> GetReferences(object? value)
+    {
+        if ((value is string stringValue) == false)
         {
-            if (!(value is string stringValue))
-            {
-                return Enumerable.Empty<UmbracoEntityReference>();
-            }
-
-            var entities = JsonConvert.DeserializeObject<IEnumerable<MeganavEntity>>(stringValue);
-
-            return GetReferences(entities);
+            return [];
         }
 
-        private IEnumerable<UmbracoEntityReference> GetReferences(IEnumerable<MeganavEntity> entities)
+        var entities = _jsonSerializer.Deserialize<IEnumerable<MeganavEntity>>(stringValue);
+
+        if (entities == null)
         {
-            foreach (var entity in entities)
+            return [];
+        }
+
+        return GetReferences(entities);
+    }
+
+    private IEnumerable<UmbracoEntityReference> GetReferences(IEnumerable<MeganavEntity> entities)
+    {
+        foreach (var entity in entities)
+        {
+            if (entity.Children != null)
             {
-                if (entity.Children != null)
-                {
-                    var references = GetReferences(entity.Children);
+                var references = GetReferences(entity.Children);
 
-                    foreach (var reference in references)
-                    {
-                        yield return reference;
-                    }
-                }
-
-                if (entity.Udi != null)
+                foreach (var reference in references)
                 {
-                    yield return new UmbracoEntityReference(entity.Udi);
+                    yield return reference;
                 }
+            }
+
+            if (entity.Udi != null)
+            {
+                yield return new UmbracoEntityReference(entity.Udi);
             }
         }
     }
