@@ -1,0 +1,22 @@
+{
+  "name": "meganav",
+  "private": true,
+  "version": "5.0.0",
+  "type": "module",
+  "scripts": {
+    "watch": "tsc && vite build --watch",
+    "build": "tsc && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "format": "prettier --write src"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@umbraco-cms/backoffice": "15.3.0",
+    "eslint": "^10.14.0",
+    "prettier": "3.10.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.2",
+    "vite": "^7.1.9"
+  }
+}
