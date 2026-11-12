@@ -11,4 +11,20 @@ export default defineConfig(
       "../wwwroot/**",
     ],
   },
+  {
+    files: ["src/ui-tree/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["../*"],
+              message: "The tree is generic, so it must not import from outside its folder.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
