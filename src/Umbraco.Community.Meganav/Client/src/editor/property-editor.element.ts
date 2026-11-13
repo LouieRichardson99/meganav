@@ -147,6 +147,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
       {
         id: UmbId.new(),
         itemTypeId: itemType?.id,
+        settings: {},
         children: [],
       },
       true,
@@ -155,6 +156,14 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     if (!item) return;
 
     this.#setValue(insertItem(this._items, parentId, index, item));
+
+    if (!itemType?.settingsType) return;
+
+    const withSettings = await this.#openItem(item, parent);
+
+    if (withSettings) {
+      this.#setValue(updateItem(this._items, item.id, withSettings));
+    }
   }
 
   async #editLink(id: string) {
@@ -172,7 +181,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
   #isEditable(item: MeganavItem) {
     const parent = findParent(this._items, item.id);
 
-    return getAllowedTypes(this._itemTypes, parent).length > 1;
+    return !!findItemType(this._itemTypes, item)?.settingsType || getAllowedTypes(this._itemTypes, parent).length > 1;
   }
 
   async #editItem(id: string) {

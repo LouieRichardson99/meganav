@@ -18,6 +18,7 @@ export function withIds(items: MeganavValue | null | undefined, existing: Array<
     return {
       ...item,
       id: (item as Partial<MeganavItem>).id ?? current?.id ?? UmbId.new(),
+      settings: item.settings ?? {},
       children: withIds(item.children, current?.children ?? []),
     };
   });

@@ -119,6 +119,23 @@ export class MeganavItemTypeModalElement extends UmbModalBaseElement<MeganavItem
               <umb-icon name=${this.value.icon ?? "icon-link"}></umb-icon>
             </uui-button>
           </umb-property-layout>
+
+          <umb-property-layout
+            label=${this.localize.term("meganav_settingsType")}
+            description=${this.localize.term("meganav_settingsTypeDescription")}
+            orientation="vertical"
+          >
+            <umb-input-document-type
+              slot="editor"
+              max="1"
+              .elementTypesOnly=${true}
+              .selection=${this.value.settingsType ? [this.value.settingsType] : []}
+              @change=${(e: Event) =>
+                this.updateValue({
+                  settingsType: (e.target as HTMLElement & { selection: Array<string> }).selection[0] || undefined,
+                })}
+            ></umb-input-document-type>
+          </umb-property-layout>
         </uui-box>
 
         <uui-box headline=${this.localize.term("general_rights")}>

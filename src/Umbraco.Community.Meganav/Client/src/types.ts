@@ -10,6 +10,7 @@ export interface MeganavValueItem {
   url?: string | null;
   visible?: boolean;
   itemTypeId?: string | null;
+  settings?: Record<string, unknown> | null;
   children?: Array<MeganavValueItem> | null;
   name?: string | null;
   icon?: string | null;
@@ -18,8 +19,9 @@ export interface MeganavValueItem {
 
 export type MeganavValue = Array<MeganavValueItem>;
 
-export interface MeganavItem extends Omit<MeganavValueItem, "children"> {
+export interface MeganavItem extends Omit<MeganavValueItem, "settings" | "children"> {
   id: string;
+  settings: Record<string, unknown>;
   children: Array<MeganavItem>;
 }
 
@@ -28,6 +30,7 @@ export interface MeganavItemType {
   name: string;
   alias: string;
   icon?: string;
+  settingsType?: string;
   allowAtRoot: boolean;
   allowedTypes: Array<string>;
 }
