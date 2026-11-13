@@ -2,7 +2,7 @@ import type { MeganavItem, MeganavValue } from "../types.js";
 import { MeganavItemEvent } from "./events.js";
 import { UiTreeChangeEvent, UiTreeInsertEvent } from "../ui-tree/events.js";
 import { findItem, insertItem, removeItem, updateItem } from "../ui-tree/tree.js";
-import { withIds } from "../utils/items.js";
+import { setVisible, withIds } from "../utils/items.js";
 import {
   UMB_LINK_PICKER_MODAL,
   type UmbLinkPickerLink,
@@ -56,6 +56,8 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
           return this.#editLink(id);
         case "remove":
           return this.#removeItem(id);
+        case "toggleVisibility":
+          return this.#toggleVisibility(id);
       }
     });
   }
@@ -97,6 +99,14 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     if (!item) return;
 
     this.#setValue(updateItem(this._items, id, item));
+  }
+
+  #toggleVisibility(id: string) {
+    const item = findItem(this._items, id);
+
+    if (!item) return;
+
+    this.#setValue(updateItem(this._items, id, setVisible(item, item.visible === false)));
   }
 
   async #removeItem(id: string) {
@@ -167,6 +177,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
       url: isEntity ? (unchanged ? item.url : undefined) : link.url || undefined,
       name: unchanged ? item.name : undefined,
       icon: unchanged ? item.icon : undefined,
+      state: unchanged ? item.state : undefined,
     };
   }
 
@@ -176,6 +187,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
       .name=${this.#getName(item)}
       .detail=${item.url || ""}
       .icon=${this.#getIcon(item)}
+      .state=${item.state ?? undefined}
       ?readonly=${this.readonly}
     ></meganav-item>`;
   }

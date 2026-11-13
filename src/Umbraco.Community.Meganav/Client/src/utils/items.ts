@@ -1,6 +1,14 @@
 import type { MeganavItem, MeganavValue } from "../types.js";
 import { UmbId } from "@umbraco-cms/backoffice/id";
 
+export function setVisible(item: MeganavItem, visible: boolean): MeganavItem {
+  return {
+    ...item,
+    visible,
+    children: item.children.map((child) => setVisible(child, visible)),
+  };
+}
+
 export function withIds(items: MeganavValue | null | undefined, existing: Array<MeganavItem>): Array<MeganavItem> {
   if (!Array.isArray(items)) return [];
 
