@@ -1,8 +1,10 @@
-import type { MeganavItem, MeganavValue } from "../types.js";
+import type { MeganavItem, MeganavItemType, MeganavValue } from "../types.js";
 import { MeganavItemEvent } from "./events.js";
 import { UiTreeChangeEvent, UiTreeInsertEvent } from "../ui-tree/events.js";
 import type { UiTreeElement } from "../ui-tree/tree.element.js";
-import { findItem, insertItem, removeItem, updateItem } from "../ui-tree/tree.js";
+import { findItemType, getAllowedTypes, isAllowedIn } from "../utils/item-types.js";
+import { MEGANAV_ITEM_MODAL } from "./item-modal.token.js";
+import { findItem, findParent, insertItem, removeItem, updateItem } from "../ui-tree/tree.js";
 import { setVisible, withIds } from "../utils/items.js";
 import {
   UMB_LINK_PICKER_MODAL,
@@ -12,7 +14,7 @@ import {
 import { css, customElement, html, property, query, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbId } from "@umbraco-cms/backoffice/id";
-import { UMB_MODAL_MANAGER_CONTEXT, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
+import { UMB_ITEM_PICKER_MODAL, UMB_MODAL_MANAGER_CONTEXT, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import type {
   UmbPropertyEditorConfigCollection,
@@ -42,6 +44,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     this._maxItems = Number(config?.getValueByAlias("maxItems")) || undefined;
     this._maxDepth = Number(config?.getValueByAlias("maxDepth")) || undefined;
     this.#hideTarget = !!config?.getValueByAlias("hideTarget");
+    this._itemTypes = config?.getValueByAlias<Array<MeganavItemType>>("itemTypes") ?? [];
   }
 
   @property({ type: Boolean, reflect: true })
@@ -49,6 +52,9 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
 
   @state()
   private _items: Array<MeganavItem> = [];
+
+  @state()
+  private _itemTypes: Array<MeganavItemType> = [];
 
   @state()
   private _maxItems?: number;
@@ -74,6 +80,8 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
       const { action, id } = e as MeganavItemEvent;
 
       switch (action) {
+        case "edit":
+          return this.#editItem(id);
         case "editLink":
           return this.#editLink(id);
         case "remove":
@@ -97,6 +105,8 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
   }
 
   #getIcon(item: MeganavItem) {
+    if (this._itemTypes.length > 1) return findItemType(this._itemTypes, item)?.icon ?? "icon-link";
+
     return item.icon || "icon-link";
   }
 
@@ -110,13 +120,17 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
   }
 
   #canInsert(parent: MeganavItem | null) {
-    return !this.readonly && (!!parent || !this.#isFull);
+    if (this.readonly || (!parent && this.#isFull)) return false;
+
+    return !this._itemTypes.length || getAllowedTypes(this._itemTypes, parent).length > 0;
   }
 
   #canDrop(item: MeganavItem, parent: MeganavItem | null) {
     const movingToRoot = !parent && !this._items.some((root) => root.id === item.id);
 
-    return !movingToRoot || !this.#isFull;
+    if (movingToRoot && this.#isFull) return false;
+
+    return isAllowedIn(this._itemTypes, item, parent);
   }
 
   async #addItem(parentId: string | null, index: number) {
@@ -124,9 +138,15 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
 
     if (!this.#canInsert(parent)) return;
 
+    const allowedTypes = getAllowedTypes(this._itemTypes, parent);
+    const itemType = allowedTypes.length > 1 ? await this.#pickItemType(allowedTypes) : allowedTypes[0];
+
+    if (allowedTypes.length > 1 && !itemType) return;
+
     const item = await this.#openLinkPicker(
       {
         id: UmbId.new(),
+        itemTypeId: itemType?.id,
         children: [],
       },
       true,
@@ -143,6 +163,24 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     if (!current) return;
 
     const item = await this.#openLinkPicker(current, false);
+
+    if (!item) return;
+
+    this.#setValue(updateItem(this._items, id, item));
+  }
+
+  #isEditable(item: MeganavItem) {
+    const parent = findParent(this._items, item.id);
+
+    return getAllowedTypes(this._itemTypes, parent).length > 1;
+  }
+
+  async #editItem(id: string) {
+    const current = findItem(this._items, id);
+
+    if (!current || !this.#isEditable(current)) return;
+
+    const item = await this.#openItem(current, findParent(this._items, id));
 
     if (!item) return;
 
@@ -176,6 +214,27 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     }
 
     this.#setValue(removeItem(this._items, id));
+  }
+
+  async #pickItemType(itemTypes: Array<MeganavItemType>): Promise<MeganavItemType | undefined> {
+    const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+
+    if (!modalManager) return undefined;
+
+    const modal = modalManager.open(this, UMB_ITEM_PICKER_MODAL, {
+      data: {
+        headline: this.localize.term("meganav_chooseType"),
+        items: itemTypes.map((itemType) => ({
+          label: itemType.name,
+          value: itemType.id,
+          icon: itemType.icon ?? "icon-link",
+        })),
+      },
+    });
+
+    const result = await modal.onSubmit().catch(() => undefined);
+
+    return itemTypes.find((itemType) => itemType.id === result?.value);
   }
 
   async #openLinkPicker(item: MeganavItem, isNew: boolean): Promise<MeganavItem | undefined> {
@@ -230,6 +289,23 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     };
   }
 
+  async #openItem(item: MeganavItem, parent: MeganavItem | null): Promise<MeganavItem | undefined> {
+    const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
+
+    if (!modalManager) return undefined;
+
+    const modal = modalManager.open(this, MEGANAV_ITEM_MODAL, {
+      data: {
+        itemTypes: this._itemTypes,
+        allowedTypes: getAllowedTypes(this._itemTypes, parent),
+        name: this.#getName(item),
+      },
+      value: item,
+    });
+
+    return modal.onSubmit().catch(() => undefined);
+  }
+
   #renderItem(item: MeganavItem) {
     return html`<meganav-item
       .item=${item}
@@ -237,6 +313,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
       .detail=${item.url || ""}
       .icon=${this.#getIcon(item)}
       .state=${item.state ?? undefined}
+      ?editable=${this.#isEditable(item)}
       ?readonly=${this.readonly}
     ></meganav-item>`;
   }

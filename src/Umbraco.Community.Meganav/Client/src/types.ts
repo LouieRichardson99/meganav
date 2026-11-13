@@ -9,6 +9,7 @@ export interface MeganavValueItem {
   unique?: string | null;
   url?: string | null;
   visible?: boolean;
+  itemTypeId?: string | null;
   children?: Array<MeganavValueItem> | null;
   name?: string | null;
   icon?: string | null;
@@ -20,4 +21,13 @@ export type MeganavValue = Array<MeganavValueItem>;
 export interface MeganavItem extends Omit<MeganavValueItem, "children"> {
   id: string;
   children: Array<MeganavItem>;
+}
+
+export interface MeganavItemType {
+  id: string;
+  name: string;
+  alias: string;
+  icon?: string;
+  allowAtRoot: boolean;
+  allowedTypes: Array<string>;
 }
