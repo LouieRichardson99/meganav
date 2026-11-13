@@ -1,4 +1,4 @@
-import { UiTreeInsertEvent, UiTreeLevelChangeEvent } from "./events.js";
+import { UiTreeInsertEvent, UiTreeLevelChangeEvent, UiTreeToggleEvent } from "./events.js";
 import { containsId, getDepth, type AnyTreeItem, type TreeItem } from "./tree.js";
 import { css, customElement, html, property, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
@@ -71,6 +71,12 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
 
   @property()
   insertLabel = "";
+
+  @property()
+  toggleLabel = "";
+
+  @property({ attribute: false })
+  collapsedIds: ReadonlySet<string> = new Set();
 
   @property({ attribute: false })
   renderItem?: (item: T) => unknown;
@@ -154,8 +160,8 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
     const parent = this.#getItemElement(previous.id);
     const level = parent?.querySelector<UiTreeLevelElement<T>>(":scope > .children > ui-tree-level");
 
-    // No level when the max depth is reached.
-    if (!parent || !level) return undefined;
+    // No level when the max depth is reached, and no boxes when the item is collapsed.
+    if (!parent || !level?.getClientRects().length) return undefined;
 
     return {
       level,
@@ -191,6 +197,8 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
   }
 
   #renderItem(item: T, index: number, canInsert: boolean) {
+    const collapsed = this.collapsedIds.has(item.id);
+
     return html`
       <div class="item" data-id=${item.id}>
         ${
@@ -202,11 +210,27 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
             : null
         }
 
-        <div class="content">${this.renderItem?.(item)}</div>
+        <div class="row">
+          <div class="toggle">
+            ${
+              item.children.length
+                ? html`<uui-button
+                    compact
+                    label=${this.toggleLabel}
+                    @click=${() => this.dispatchEvent(new UiTreeToggleEvent(item.id))}
+                  >
+                    <uui-symbol-expand .open=${!collapsed}></uui-symbol-expand>
+                  </uui-button>`
+                : null
+            }
+          </div>
+
+          <div class="content">${this.renderItem?.(item)}</div>
+        </div>
 
         ${
           this.#canNest(item)
-            ? html`<div class="children">
+            ? html`<div class="children" ?hidden=${collapsed}>
                 <ui-tree-level
                   .items=${item.children}
                   .parent=${item}
@@ -214,6 +238,8 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
                   .depth=${this.depth + 1}
                   .maxDepth=${this.maxDepth}
                   .insertLabel=${this.insertLabel}
+                  .toggleLabel=${this.toggleLabel}
+                  .collapsedIds=${this.collapsedIds}
                   .renderItem=${this.renderItem}
                   .canDrop=${this.canDrop}
                   .canInsert=${this.canInsert}
@@ -266,7 +292,7 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
         opacity: 0.4;
       }
 
-      .item[drag-placeholder] > .content {
+      .item[drag-placeholder] > .row > .content {
         border-radius: var(--uui-border-radius);
         outline: 1px dashed var(--uui-color-border-emphasis);
       }
@@ -279,7 +305,19 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
         z-index: 1;
       }
 
+      .row {
+        display: flex;
+        align-items: center;
+      }
+
+      .toggle {
+        flex: 0 0 var(--uui-size-layout-2);
+        display: flex;
+        justify-content: center;
+      }
+
       .content {
+        flex: 1 1 auto;
         min-width: 0;
       }
 
@@ -289,6 +327,10 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
 
       .children {
         padding-left: var(--uui-size-layout-2);
+      }
+
+      .children[hidden] {
+        display: none;
       }
     `,
   ];

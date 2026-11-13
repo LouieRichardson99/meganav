@@ -89,6 +89,10 @@ export function insertItem<T extends TreeItem<T>>(
   return setChildren(items, parentId, next);
 }
 
+export function getParentIds<T extends TreeItem<T>>(items: Array<T>): Array<string> {
+  return items.flatMap((item) => (item.children.length ? [item.id, ...getParentIds(item.children)] : []));
+}
+
 export function getDepth<T extends TreeItem<T>>(item: T): number {
   return 1 + (item.children.length ? Math.max(...item.children.map(getDepth)) : 0);
 }

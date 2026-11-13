@@ -1,6 +1,6 @@
-import { UiTreeChangeEvent, UiTreeLevelChangeEvent } from "./events.js";
-import { findItem, setChildren, type AnyTreeItem, type TreeItem } from "./tree.js";
-import { css, customElement, html, property } from "@umbraco-cms/backoffice/external/lit";
+import { UiTreeChangeEvent, UiTreeLevelChangeEvent, UiTreeToggleEvent } from "./events.js";
+import { findItem, getParentIds, setChildren, type AnyTreeItem, type TreeItem } from "./tree.js";
+import { css, customElement, html, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbId } from "@umbraco-cms/backoffice/id";
 import "./tree-level.element.js";
@@ -18,6 +18,9 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
   @property()
   insertLabel = "";
 
+  @property()
+  toggleLabel = "";
+
   @property({ attribute: false })
   renderItem?: (item: T) => unknown;
 
@@ -29,6 +32,9 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
   @property({ type: Boolean, reflect: true })
   readonly = false;
+
+  @state()
+  private _collapsedIds: ReadonlySet<string> = new Set();
 
   constructor() {
     super();
@@ -46,6 +52,30 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
       this.items = setChildren(this.items, parentId, current);
       this.dispatchEvent(new UiTreeChangeEvent(this.items));
     });
+
+    this.addEventListener(UiTreeToggleEvent.TYPE, (e) => {
+      e.stopPropagation();
+
+      this.toggle((e as UiTreeToggleEvent).id);
+    });
+  }
+
+  expandAll() {
+    this._collapsedIds = new Set();
+  }
+
+  collapseAll() {
+    this._collapsedIds = new Set(getParentIds(this.items));
+  }
+
+  toggle(id: string) {
+    const next = new Set(this._collapsedIds);
+
+    if (!next.delete(id)) {
+      next.add(id);
+    }
+
+    this._collapsedIds = next;
   }
 
   override render() {
@@ -56,6 +86,8 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
         .depth=${1}
         .maxDepth=${this.maxDepth}
         .insertLabel=${this.insertLabel}
+        .toggleLabel=${this.toggleLabel}
+        .collapsedIds=${this._collapsedIds}
         .renderItem=${this.renderItem}
         .canDrop=${this.canDrop}
         .canInsert=${this.canInsert}

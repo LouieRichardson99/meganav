@@ -1,6 +1,7 @@
 import type { MeganavItem, MeganavValue } from "../types.js";
 import { MeganavItemEvent } from "./events.js";
 import { UiTreeChangeEvent, UiTreeInsertEvent } from "../ui-tree/events.js";
+import type { UiTreeElement } from "../ui-tree/tree.element.js";
 import { findItem, insertItem, removeItem, updateItem } from "../ui-tree/tree.js";
 import { setVisible, withIds } from "../utils/items.js";
 import {
@@ -8,7 +9,7 @@ import {
   type UmbLinkPickerLink,
   type UmbLinkPickerModalData,
 } from "@umbraco-cms/backoffice/multi-url-picker";
-import { css, customElement, html, property, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, property, query, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbId } from "@umbraco-cms/backoffice/id";
 import { UMB_MODAL_MANAGER_CONTEXT, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
@@ -39,6 +40,9 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
   @state()
   private _items: Array<MeganavItem> = [];
 
+  @query("ui-tree")
+  private _tree?: UiTreeElement<MeganavItem>;
+
   constructor() {
     super();
 
@@ -60,6 +64,14 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
           return this.#toggleVisibility(id);
       }
     });
+  }
+
+  expandAll() {
+    this._tree?.expandAll();
+  }
+
+  collapseAll() {
+    this._tree?.collapseAll();
   }
 
   #getName(item: MeganavItem) {
@@ -198,6 +210,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
       <ui-tree
         .items=${this._items}
         .insertLabel=${this.localize.term("meganav_addItem")}
+        .toggleLabel=${this.localize.term("meganav_toggleCollapse")}
         .renderItem=${(item: MeganavItem) => this.#renderItem(item)}
         ?readonly=${this.readonly}
         @ui-tree-change=${(e: UiTreeChangeEvent<MeganavItem>) => this.#setValue(e.items)}

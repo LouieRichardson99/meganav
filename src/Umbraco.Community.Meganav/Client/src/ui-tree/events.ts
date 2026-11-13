@@ -32,3 +32,11 @@ export class UiTreeLevelChangeEvent<T> extends Event {
     super(UiTreeLevelChangeEvent.TYPE, options);
   }
 }
+
+export class UiTreeToggleEvent extends Event {
+  static readonly TYPE = "ui-tree-toggle";
+
+  constructor(public readonly id: string) {
+    super(UiTreeToggleEvent.TYPE, options);
+  }
+}
