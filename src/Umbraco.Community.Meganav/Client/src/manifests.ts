@@ -81,6 +81,27 @@ const propertyActions: Array<ManifestPropertyActionDefaultKind> = [
       icon: "icon-arrow-up",
     },
   },
+  {
+    type: "propertyAction",
+    kind: "default",
+    alias: "Meganav.PropertyAction.PopulateFromTree",
+    name: "Meganav Populate From Tree Property Action",
+    api: () => import("./editor/property-actions/populate-from-tree.property-action.js"),
+    forPropertyEditorUis: [propertyEditorUi.alias],
+    meta: {
+      label: "#meganav_populateFromTree",
+      icon: "icon-filter-arrows",
+    },
+    conditions: [
+      {
+        alias: "Umb.Condition.Property.Writable",
+      },
+      {
+        alias: "Umb.Condition.WorkspaceAlias",
+        match: "Umb.Workspace.Document",
+      },
+    ],
+  },
 ];
 
 // Only used by the `itemTypes` setting, so it has no schema and can't be picked for a data type.

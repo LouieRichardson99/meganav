@@ -1,5 +1,6 @@
 import type { MeganavItem, MeganavValue } from "../types.js";
 import { UmbId } from "@umbraco-cms/backoffice/id";
+import type { UmbDocumentTreeItemModel } from "@umbraco-cms/backoffice/document";
 
 export function setVisible(item: MeganavItem, visible: boolean): MeganavItem {
   return {
@@ -22,4 +23,20 @@ export function withIds(items: MeganavValue | null | undefined, existing: Array<
       children: withIds(item.children, current?.children ?? []),
     };
   });
+}
+
+export function getUniques(items: MeganavValue): Array<string> {
+  return items.flatMap((item) => [...(item.unique ? [item.unique] : []), ...getUniques(item.children ?? [])]);
+}
+
+export function createDocumentItem(document: UmbDocumentTreeItemModel, culture?: string | null): MeganavItem {
+  return {
+    id: UmbId.new(),
+    type: "document",
+    unique: document.unique,
+    name: (document.variants.find((variant) => variant.culture === culture) ?? document.variants[0])?.name,
+    icon: document.documentType.icon,
+    settings: {},
+    children: [],
+  };
 }
