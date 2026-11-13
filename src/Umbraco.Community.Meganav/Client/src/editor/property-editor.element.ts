@@ -14,7 +14,10 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbId } from "@umbraco-cms/backoffice/id";
 import { UMB_MODAL_MANAGER_CONTEXT, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
-import type { UmbPropertyEditorUiElement } from "@umbraco-cms/backoffice/property-editor";
+import type {
+  UmbPropertyEditorConfigCollection,
+  UmbPropertyEditorUiElement,
+} from "@umbraco-cms/backoffice/property-editor";
 import "./item.element.js";
 import "../ui-tree/tree.element.js";
 
@@ -34,11 +37,26 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     this._items = items;
   }
 
+  @property({ attribute: false })
+  set config(config: UmbPropertyEditorConfigCollection | undefined) {
+    this._maxItems = Number(config?.getValueByAlias("maxItems")) || undefined;
+    this._maxDepth = Number(config?.getValueByAlias("maxDepth")) || undefined;
+    this.#hideTarget = !!config?.getValueByAlias("hideTarget");
+  }
+
   @property({ type: Boolean, reflect: true })
   readonly = false;
 
   @state()
   private _items: Array<MeganavItem> = [];
+
+  @state()
+  private _maxItems?: number;
+
+  @state()
+  private _maxDepth?: number;
+
+  #hideTarget = false;
 
   @query("ui-tree")
   private _tree?: UiTreeElement<MeganavItem>;
@@ -87,7 +105,25 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     this.dispatchEvent(new UmbChangeEvent());
   }
 
+  get #isFull() {
+    return !!this._maxItems && this._items.length >= this._maxItems;
+  }
+
+  #canInsert(parent: MeganavItem | null) {
+    return !this.readonly && (!!parent || !this.#isFull);
+  }
+
+  #canDrop(item: MeganavItem, parent: MeganavItem | null) {
+    const movingToRoot = !parent && !this._items.some((root) => root.id === item.id);
+
+    return !movingToRoot || !this.#isFull;
+  }
+
   async #addItem(parentId: string | null, index: number) {
+    const parent = parentId ? (findItem(this._items, parentId) ?? null) : null;
+
+    if (!this.#canInsert(parent)) return;
+
     const item = await this.#openLinkPicker(
       {
         id: UmbId.new(),
@@ -150,6 +186,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     // The anchor is always hidden, as the stored value has nowhere to keep it for content and media links.
     const data: UmbLinkPickerModalData = {
       config: {
+        hideTarget: this.#hideTarget,
         hideAnchor: true,
       },
       index: null,
@@ -209,15 +246,18 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     return html`
       <ui-tree
         .items=${this._items}
+        .maxDepth=${this._maxDepth}
         .insertLabel=${this.localize.term("meganav_addItem")}
         .toggleLabel=${this.localize.term("meganav_toggleCollapse")}
         .renderItem=${(item: MeganavItem) => this.#renderItem(item)}
+        .canDrop=${(item: MeganavItem, parent: MeganavItem | null) => this.#canDrop(item, parent)}
+        .canInsert=${(parent: MeganavItem | null) => this.#canInsert(parent)}
         ?readonly=${this.readonly}
         @ui-tree-change=${(e: UiTreeChangeEvent<MeganavItem>) => this.#setValue(e.items)}
       ></ui-tree>
 
       ${
-        !this.readonly
+        this.#canInsert(null)
           ? html`<uui-button
               id="add"
               look="placeholder"

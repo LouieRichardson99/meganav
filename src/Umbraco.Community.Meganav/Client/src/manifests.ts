@@ -12,6 +12,40 @@ const propertyEditorUi: ManifestPropertyEditorUi = {
     icon: "icon-sitemap",
     group: "pickers",
     propertyEditorSchemaAlias: "Umbraco.Community.Meganav",
+    settings: {
+      properties: [
+        {
+          alias: "maxItems",
+          label: "#meganav_maxItems",
+          description: "{#meganav_maxItemsDescription}",
+          propertyEditorUiAlias: "Umb.PropertyEditorUi.Integer",
+          config: [
+            {
+              alias: "min",
+              value: 0,
+            },
+          ],
+        },
+        {
+          alias: "maxDepth",
+          label: "#meganav_maxDepth",
+          description: "{#meganav_maxDepthDescription}",
+          propertyEditorUiAlias: "Umb.PropertyEditorUi.Integer",
+          config: [
+            {
+              alias: "min",
+              value: 0,
+            },
+          ],
+        },
+        {
+          alias: "hideTarget",
+          label: "#meganav_hideTarget",
+          description: "{#meganav_hideTargetDescription}",
+          propertyEditorUiAlias: "Umb.PropertyEditorUi.Toggle",
+        },
+      ],
+    },
   },
 };
 
