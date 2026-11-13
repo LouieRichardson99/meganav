@@ -26,6 +26,8 @@ export default {
     removeItemTypeHeadline: "Remove item type",
     removeItemTypeContent: (name: string) =>
       `Are you sure you want to remove ${name ? `"${name}"` : "this item type"}? Items of this type will no longer have one.`,
+    settingsType: "Settings type",
+    settingsTypeDescription: "An element type whose properties are edited as each item's settings.",
     toggleCollapse: "Toggle collapse",
     untitled: "Untitled",
   },
