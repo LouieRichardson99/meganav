@@ -20,6 +20,7 @@ export default {
     maxItems: "Max items",
     maxItemsDescription: "Maximum number of top level items. Leave empty for unlimited.",
     notFound: "Not found",
+    populateFromTree: "Populate from tree",
     removeItemHeadline: "Remove item",
     removeItemContent: (name: string) =>
       `Are you sure you want to remove ${name ? `"${name}"` : "this item"} and all of its children?`,

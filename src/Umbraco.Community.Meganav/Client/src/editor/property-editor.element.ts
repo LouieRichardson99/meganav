@@ -100,6 +100,15 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     this._tree?.collapseAll();
   }
 
+  addItems(items: Array<MeganavItem>) {
+    const remaining = this._maxItems ? this._maxItems - this._items.length : items.length;
+    const added = items.slice(0, Math.max(remaining, 0));
+
+    if (!added.length) return;
+
+    this.#setValue([...this._items, ...added]);
+  }
+
   #getName(item: MeganavItem) {
     return item.title || item.name || "";
   }
