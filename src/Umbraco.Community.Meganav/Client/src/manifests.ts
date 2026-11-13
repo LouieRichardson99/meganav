@@ -1,4 +1,5 @@
 import type { ManifestLocalization } from "@umbraco-cms/backoffice/localization";
+import type { ManifestModal } from "@umbraco-cms/backoffice/modal";
 import type { ManifestPropertyActionDefaultKind } from "@umbraco-cms/backoffice/property-action";
 import type { ManifestPropertyEditorUi } from "@umbraco-cms/backoffice/property-editor";
 
@@ -14,6 +15,12 @@ const propertyEditorUi: ManifestPropertyEditorUi = {
     propertyEditorSchemaAlias: "Umbraco.Community.Meganav",
     settings: {
       properties: [
+        {
+          alias: "itemTypes",
+          label: "#meganav_itemTypes",
+          description: "{#meganav_itemTypesDescription}",
+          propertyEditorUiAlias: "Meganav.PropertyEditorUi.ItemTypes",
+        },
         {
           alias: "maxItems",
           label: "#meganav_maxItems",
@@ -76,6 +83,34 @@ const propertyActions: Array<ManifestPropertyActionDefaultKind> = [
   },
 ];
 
+// Only used by the `itemTypes` setting, so it has no schema and can't be picked for a data type.
+const itemTypesPropertyEditorUi: ManifestPropertyEditorUi = {
+  type: "propertyEditorUi",
+  alias: "Meganav.PropertyEditorUi.ItemTypes",
+  name: "Meganav Item Types Property Editor UI",
+  element: () => import("./configuration/item-types.element.js"),
+  meta: {
+    label: "Meganav item types",
+    icon: "icon-sitemap",
+    group: "common",
+  },
+};
+
+const modals: Array<ManifestModal> = [
+  {
+    type: "modal",
+    alias: "Meganav.Modal.ItemType",
+    name: "Meganav Item Type Modal",
+    element: () => import("./configuration/item-type-modal.element.js"),
+  },
+  {
+    type: "modal",
+    alias: "Meganav.Modal.Item",
+    name: "Meganav Item Modal",
+    element: () => import("./editor/item-modal.element.js"),
+  },
+];
+
 const localizations: Array<ManifestLocalization> = [
   {
     type: "localization",
@@ -86,4 +121,10 @@ const localizations: Array<ManifestLocalization> = [
   },
 ];
 
-export const manifests: Array<UmbExtensionManifest> = [propertyEditorUi, ...propertyActions, ...localizations];
+export const manifests: Array<UmbExtensionManifest> = [
+  propertyEditorUi,
+  itemTypesPropertyEditorUi,
+  ...modals,
+  ...propertyActions,
+  ...localizations,
+];

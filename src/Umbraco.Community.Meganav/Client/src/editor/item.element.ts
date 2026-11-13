@@ -20,6 +20,9 @@ export class MeganavItemElement extends UmbLitElement {
   @property()
   state?: MeganavLinkState;
 
+  @property({ type: Boolean })
+  editable = false;
+
   @property({ type: Boolean, reflect: true })
   readonly = false;
 
@@ -61,6 +64,14 @@ export class MeganavItemElement extends UmbLitElement {
         >
           <uui-icon name="icon-eye"></uui-icon>
         </uui-button>
+
+        ${
+          this.editable
+            ? html`<uui-button label=${this.localize.term("general_edit")} @click=${this.#dispatch("edit")}>
+                <uui-icon name="icon-settings"></uui-icon>
+              </uui-button>`
+            : null
+        }
 
         <uui-button label=${this.localize.term("general_remove")} @click=${this.#dispatch("remove")}>
           <uui-icon name="icon-trash"></uui-icon>

@@ -1,4 +1,4 @@
-export type MeganavItemAction = "editLink" | "remove" | "toggleVisibility";
+export type MeganavItemAction = "edit" | "editLink" | "remove" | "toggleVisibility";
 
 export class MeganavItemEvent extends Event {
   static readonly TYPE = "meganav-item-action";
