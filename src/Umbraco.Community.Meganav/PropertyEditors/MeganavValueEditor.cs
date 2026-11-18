@@ -97,9 +97,10 @@ internal class MeganavValueEditor : DataValueEditor
         return item;
     }
 
+    // The concrete class, as Umbraco 18 moved CultureNames, Published and PublishedCultures from IDocumentEntitySlim to a base interface, but kept them on DocumentEntitySlim via a base class.
     private void AddLinkedDetails(MeganavEditorItem item, IEntitySlim? entity, string? culture)
     {
-        if (entity is IDocumentEntitySlim document)
+        if (entity is DocumentEntitySlim document)
         {
             var published = culture != null && document.PublishedCultures.Any()
                 ? document.PublishedCultures.Contains(culture, StringComparer.OrdinalIgnoreCase)
