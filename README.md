@@ -2,29 +2,48 @@
 
 <img src="docs/img/logo.png?raw=true" alt="Umbraco Meganav" width="250" align="right" />
 
-[![NuGet release](https://img.shields.io/nuget/v/Our.Umbraco.Meganav.svg)](https://www.nuget.org/packages/Our.Umbraco.Meganav/)
+[![NuGet release](https://img.shields.io/nuget/v/Umbraco.Community.Meganav.svg)](https://www.nuget.org/packages/Umbraco.Community.Meganav/)
 
 _Looking for Meganav for **Umbraco 8**? Check the [v8/dev](https://github.com/callumbwhyte/meganav/tree/v8/dev) branch._
 
 Meganav is a flexible, draggable link picker for constructing site navigation menus in Umbraco.
 
-Click and drag an item to change it's position within the navigation; drop it wherever you choose. In the backoffice, the design of Meganav closely follows the other pickers in Umbraco to ensure your editor's experience is as familiar as possible.
+Click and drag an item to change its position within the navigation; drop it wherever you choose. In the backoffice, the design of Meganav closely follows the other pickers in Umbraco to ensure your editor's experience is as familiar as possible.
 
 ## Getting started
 
-This package is supported on Umbraco v10-v12 and v13
+This package is supported on Umbraco v15.3 - v19.
 
 ### Installation
 
-Meganav is available via [NuGet](https://www.nuget.org/packages/Our.Umbraco.Meganav/).
+Meganav is available via [NuGet](https://www.nuget.org/packages/Umbraco.Community.Meganav/).
 
 To install with the .NET CLI, run the following command:
 
-    $ dotnet add package Our.Umbraco.Meganav
+    $ dotnet add package Umbraco.Community.Meganav
 
 To install from within Visual Studio, use the NuGet Package Manager UI or run the following command:
 
-    PM> Install-Package Our.Umbraco.Meganav
+    PM> Install-Package Umbraco.Community.Meganav
+
+### Usage
+
+Create a data type using the Meganav property editor. Item types let you give nav items their own icon, settings and rules about where they can go.
+
+In your views, the property's value is an `IEnumerable<MeganavItem>`:
+
+```cshtml
+@using Umbraco.Community.Meganav.Extensions
+
+@foreach (var item in Model.MainNavigation)
+{
+    <a href="@item.Url" target="@item.Target">@item.Title</a>
+}
+```
+
+Each item also has its `Level`, `ItemType` alias, linked `Udi`, `Settings` and `Children`. `item.Content()` gets the linked page or media item. Hidden items and links to unpublished pages are left out.
+
+The Delivery API returns the same tree.
 
 ## Contribution guidelines
 
@@ -38,8 +57,6 @@ This project is maintained by [Callum Whyte](https://callumwhyte.com/) and contr
 
 The Meganav logo uses the [Dropdown](https://thenounproject.com/term/dropdown/1678847/) icon from the [Noun Project](https://thenounproject.com) by [Andrejs Kirma](https://thenounproject.com/andrejs/), licensed under [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/).
 
-Meganav uses [Angular UI Tree](https://github.com/angular-ui-tree/angular-ui-tree) v2.22.5 (MIT license).
-
 ### A special #h5yr to our contributors
 
 * [Marcin Zajkowski](https://github.com/mzajkowski)
@@ -52,6 +69,6 @@ Meganav uses [Angular UI Tree](https://github.com/angular-ui-tree/angular-ui-tre
 
 ## License
 
-Copyright &copy; 2024 [Callum Whyte](https://callumwhyte.com/), and other contributors
+Copyright &copy; 2026 [Callum Whyte](https://callumwhyte.com/), and other contributors
 
 Licensed under the [MIT License](LICENSE.md).
