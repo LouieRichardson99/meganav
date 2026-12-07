@@ -2,7 +2,6 @@ import type { UmbLocalizationDictionary } from "@umbraco-cms/backoffice/localiza
 
 export default {
   meganav: {
-    addItem: "Add item",
     aliasTaken: "Another item type already uses this alias.",
     allowAllTypes: "Allow all types",
     allowedTypes: "Allowed child types",
@@ -29,7 +28,26 @@ export default {
       `Are you sure you want to remove ${name ? `"${name}"` : "this item type"}? Items of this type will no longer have one.`,
     settingsType: "Settings type",
     settingsTypeDescription: "An element type whose properties are edited as each item's settings.",
-    toggleCollapse: "Toggle collapse",
     untitled: "Untitled",
+  },
+  uiTree: {
+    cancelled: "Move cancelled. Everything is back where it started.",
+    cannotMove: "Can't move there.",
+    collapse: (name: string) => `Collapse ${name}`,
+    drop: "Drop",
+    dropped: (name: string) => `Dropped ${name}.`,
+    droppedMany: (count: number) => `Dropped ${count} items.`,
+    expand: (name: string) => `Expand ${name}`,
+    grabbed: (name: string) => `Picked up ${name}.`,
+    insert: "Add item",
+    level: "Level",
+    move: (name: string) => `Move ${name}`,
+    moved: (name: string, position: number, total: number, level: number) =>
+      `${name} moved to position ${position} of ${total}, level ${level}.`,
+    movedMany: (count: number, position: number, total: number, level: number) =>
+      `${count} items moved to positions ${position} to ${position + count - 1} of ${total}, level ${level}.`,
+    moveHint:
+      "Use the up and down arrow keys to move, left and right to change level, shift with up and down to pick up the items next to it, space or enter to drop and escape to cancel.",
+    selected: (count: number) => `${count} selected`,
   },
 } satisfies UmbLocalizationDictionary;
