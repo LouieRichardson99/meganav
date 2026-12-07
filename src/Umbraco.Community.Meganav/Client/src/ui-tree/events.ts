@@ -40,3 +40,22 @@ export class UiTreeToggleEvent extends Event {
     super(UiTreeToggleEvent.TYPE, options);
   }
 }
+
+export class UiTreeGrabEvent extends Event {
+  static readonly TYPE = "ui-tree-grab";
+
+  constructor(public readonly id: string) {
+    super(UiTreeGrabEvent.TYPE, options);
+  }
+}
+
+export class UiTreeHandleFocusEvent extends Event {
+  static readonly TYPE = "ui-tree-handle-focus";
+
+  constructor(
+    public readonly id: string,
+    public readonly focused: boolean,
+  ) {
+    super(UiTreeHandleFocusEvent.TYPE, options);
+  }
+}

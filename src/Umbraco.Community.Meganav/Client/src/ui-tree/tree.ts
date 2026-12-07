@@ -81,12 +81,36 @@ export function insertItem<T extends TreeItem<T>>(
   index: number,
   newItem: T,
 ): Array<T> {
-  const siblings = parentId === null ? items : (findItem(items, parentId)?.children ?? []);
-  const next = [...siblings];
+  const next = [...getSiblings(items, parentId)];
 
   next.splice(index < 0 ? next.length : index, 0, newItem);
 
   return setChildren(items, parentId, next);
+}
+
+export function moveItems<T extends TreeItem<T>>(
+  items: Array<T>,
+  ids: Array<string>,
+  parentId: string | null,
+  index: number,
+): Array<T> {
+  const moving = ids.map((id) => findItem(items, id)).filter((item) => !!item);
+  const remaining = ids.reduce((next, id) => removeItem(next, id), items);
+  const siblings = [...getSiblings(remaining, parentId)];
+
+  siblings.splice(index, 0, ...moving);
+
+  return setChildren(remaining, parentId, siblings);
+}
+
+export function getSiblings<T extends TreeItem<T>>(items: Array<T>, parentId: string | null): Array<T> {
+  return parentId === null ? items : (findItem(items, parentId)?.children ?? []);
+}
+
+export function getLevel<T extends TreeItem<T>>(items: Array<T>, id: string): number {
+  const parent = findParent(items, id);
+
+  return parent ? getLevel(items, parent.id) + 1 : 1;
 }
 
 export function getParentIds<T extends TreeItem<T>>(items: Array<T>): Array<string> {

@@ -342,38 +342,31 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
       <ui-tree
         .items=${this._items}
         .maxDepth=${this._maxDepth}
-        .insertLabel=${this.localize.term("meganav_addItem")}
-        .toggleLabel=${this.localize.term("meganav_toggleCollapse")}
         .renderItem=${(item: MeganavItem) => this.#renderItem(item)}
+        .getItemLabel=${(item: MeganavItem) => this.#getName(item) || this.localize.term("meganav_untitled")}
         .canDrop=${(item: MeganavItem, parent: MeganavItem | null) => this.#canDrop(item, parent)}
         .canInsert=${(parent: MeganavItem | null) => this.#canInsert(parent)}
         ?readonly=${this.readonly}
         @ui-tree-change=${(e: UiTreeChangeEvent<MeganavItem>) => this.#setValue(e.items)}
-      ></ui-tree>
-
-      ${
-        this.#canInsert(null)
-          ? html`<uui-button
-              id="add"
-              look="placeholder"
-              label=${this.localize.term("general_add")}
-              @click=${() => this.#addItem(null, -1)}
-            ></uui-button>`
-          : null
-      }
+      >
+        ${
+          this.#canInsert(null)
+            ? html`<uui-button
+                id="add"
+                look="placeholder"
+                label=${this.localize.term("general_add")}
+                @click=${() => this.#addItem(null, -1)}
+              ></uui-button>`
+            : null
+        }
+      </ui-tree>
     `;
   }
 
   static override styles = [
     css`
       :host {
-        display: flex;
-        flex-direction: column;
-        gap: var(--uui-size-space-2);
-      }
-
-      #add {
-        width: 100%;
+        display: block;
       }
     `,
   ];
