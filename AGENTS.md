@@ -12,6 +12,7 @@ Paths below are relative to `src/Umbraco.Community.Meganav/`.
   - `src/editor/` — the content editing experience.
     - `property-editor.element.ts` owns the value and opens the link picker, type picker and item modal. Its public `expandAll`, `collapseAll` and `addItems` are what the property actions call.
     - `item.element.ts` is one row (link, state tags and actions), dispatching `MeganavItemEvent` (`events.ts`) with the action and item id.
+    - `ref-node.element.ts` (`meganav-ref-node`) extends `uui-ref-node` with styles that put the tags straight after the name and URL and cut those short, so the tags and actions always fit. They override `uui-ref-node`'s internal ids, as it has no parts for them.
     - The item modal edits an item's type and its settings element properties, rendered with the backoffice's `umb-property-type-based-property`, used by tag name rather than imported, as its import path isn't the same across the supported versions.
     - `property-actions/` — Expand all, Collapse all and Populate from tree. They extend `UmbPropertyActionBase` and get the editor via `UMB_PROPERTY_CONTEXT.getEditor()`. Populate from tree fetches the document's children itself and hands the built items to `addItems`, which applies max items.
     - Items use the link picker's `type`/`unique`, and come from the server with the linked page's `name`, `icon`, resolved `url` and `state`. When a link changes, those are cleared until the next save, as the link picker only returns the picked page's name.

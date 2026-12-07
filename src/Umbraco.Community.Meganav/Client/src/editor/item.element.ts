@@ -2,6 +2,7 @@ import type { MeganavItem, MeganavLinkState } from "../types.js";
 import { MeganavItemEvent, type MeganavItemAction } from "./events.js";
 import { css, customElement, html, property } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import "./ref-node.element.js";
 
 @customElement("meganav-item")
 export class MeganavItemElement extends UmbLitElement {
@@ -87,7 +88,7 @@ export class MeganavItemElement extends UmbLitElement {
     const unavailable = !!this.state && this.state !== "published";
 
     return html`
-      <uui-ref-node
+      <meganav-ref-node
         standalone
         class=${hidden || unavailable ? "faded" : ""}
         name=${this.name || this.localize.term("meganav_untitled")}
@@ -104,7 +105,7 @@ export class MeganavItemElement extends UmbLitElement {
             : null
         }
         ${this.#renderActions(hidden)}
-      </uui-ref-node>
+      </meganav-ref-node>
     `;
   }
 
@@ -114,7 +115,7 @@ export class MeganavItemElement extends UmbLitElement {
         display: block;
       }
 
-      uui-ref-node.faded {
+      meganav-ref-node.faded {
         opacity: 0.5;
       }
     `,
