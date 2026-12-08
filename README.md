@@ -45,6 +45,65 @@ Each item also has its `Level`, `ItemType` alias, linked `Udi`, `Settings` and `
 
 The Delivery API returns the same tree.
 
+### Custom item views
+
+A custom view changes how the items of an item type look in the backoffice. Meganav still adds the move handle, the expand button and the actions, including one to edit its link. Clicking the view doesn't do anything by itself: to open the link picker, or anything else, on click, handle it in the view, e.g. with `MEGANAV_ITEM_CONTEXT`'s `editLink()`.
+
+Register a `meganavItemView` extension, with `forItemTypeAlias` set to one or more item type aliases:
+
+```json
+{
+  "type": "meganavItemView",
+  "alias": "MyNav.ItemView.Column",
+  "name": "My Nav Column View",
+  "element": "/App_Plugins/MyNav/column-view.js",
+  "forItemTypeAlias": "column"
+}
+```
+
+`MEGANAV_ITEM_CONTEXT` has the item's actions: `add()` (a child), `edit()`, `editLink()`, `toggleVisibility()` and `remove()`.
+
+A view renders the item's children too. `<meganav-item-children>` renders them as Meganav does, so they can still be dragged, moved with the keyboard and added to. Set `direction="horizontal"` to lay them out side by side. A view can also render them its own way, or leave them out. Style them with the `container`, `item`, `row`, `handle`, `toggle` and `content` parts. To render an item without its actions, use `<meganav-item .item=${item} hide-actions>`.
+
+For example, a column with a heading that edits its link, its links and an Add button:
+
+```js
+import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { html } from "@umbraco-cms/backoffice/external/lit";
+import { MEGANAV_ITEM_CONTEXT } from "meganav";
+
+export default class MyNavColumnViewElement extends UmbLitElement {
+  static properties = {
+    settings: { attribute: false },
+    label: {},
+  };
+
+  #item;
+
+  constructor() {
+    super();
+
+    this.consumeContext(MEGANAV_ITEM_CONTEXT, (context) => (this.#item = context));
+  }
+
+  render() {
+    return html`
+      <uui-button label=${this.settings?.heading || this.label} @click=${() => this.#item?.editLink()}></uui-button>
+
+      <meganav-item-children></meganav-item-children>
+
+      <uui-button look="placeholder" label="Add" @click=${() => this.#item?.add()}></uui-button>
+    `;
+  }
+}
+
+customElements.define("my-nav-column-view", MyNavColumnViewElement);
+```
+
+`meganav` is in the backoffice's import map, so views can import Meganav's API from it.
+
+In your site's views, `item.ItemType` is the item type's alias, so each level can be rendered differently.
+
 ## Contribution guidelines
 
 To raise a new bug, create an issue on the GitHub repository. To fix a bug or add new features, fork the repository and send a pull request with your changes. Feel free to add ideas to the repository's issues list if you would to discuss anything related to the library.

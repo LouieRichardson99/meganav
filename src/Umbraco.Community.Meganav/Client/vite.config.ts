@@ -3,9 +3,12 @@ import { defineConfig } from "vite";
 export default defineConfig({
   build: {
     lib: {
-      entry: "src/manifests.ts",
+      entry: {
+        meganav: "src/manifests.ts",
+        index: "src/index.ts",
+      },
       formats: ["es"],
-      fileName: "meganav",
+      fileName: (_, name) => `${name}.js`,
     },
     outDir: "../wwwroot/App_Plugins/Meganav",
     emptyOutDir: true,

@@ -48,6 +48,8 @@ export default {
       `${count} items moved to positions ${position} to ${position + count - 1} of ${total}, level ${level}.`,
     moveHint:
       "Use the up and down arrow keys to move, left and right to change level, shift with up and down to pick up the items next to it, space or enter to drop and escape to cancel.",
+    moveHintHorizontal:
+      "Use the left and right arrow keys to move, up and down to change level, shift with left and right to pick up the items next to it, space or enter to drop and escape to cancel.",
     selected: (count: number) => `${count} selected`,
   },
 } satisfies UmbLocalizationDictionary;
