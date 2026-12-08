@@ -17,19 +17,26 @@ import {
   type AnyTreeItem,
   type TreeItem,
 } from "./tree.js";
+import { UiTreeContext } from "./tree.context.js";
 import { css, customElement, html, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import { UmbId } from "@umbraco-cms/backoffice/id";
-import type { UiTreeLevelElement } from "./tree-level.element.js";
 import "./tree-level.element.js";
 
 type MoveKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
 
 const moveKeys: ReadonlyArray<string> = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 
+// In a horizontal level, left and right move along the siblings, and up and down change level.
+const horizontalKeys: Record<MoveKey, MoveKey> = {
+  ArrowLeft: "ArrowUp",
+  ArrowRight: "ArrowDown",
+  ArrowUp: "ArrowLeft",
+  ArrowDown: "ArrowRight",
+};
+
 @customElement("ui-tree")
 export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitElement {
-  readonly #treeId = UmbId.new();
+  readonly #context = new UiTreeContext(this);
 
   @property({ attribute: false })
   items: Array<T> = [];
@@ -164,9 +171,10 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
     this.#grabbedFrom = this.items;
     this.#extentId = id;
     this._selectedIds = new Set([id]);
-    this.#announce(
-      `${this.localize.term("uiTree_grabbed", this.#getLabel(item))} ${this.localize.term("uiTree_moveHint")}`,
-    );
+
+    const hint = this.#isHorizontal(id) ? "uiTree_moveHintHorizontal" : "uiTree_moveHint";
+
+    this.#announce(`${this.localize.term("uiTree_grabbed", this.#getLabel(item))} ${this.localize.term(hint)}`);
   }
 
   #drop() {
@@ -199,8 +207,14 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
     this.#announce(this.localize.term("uiTree_cancelled"));
   }
 
+  #isHorizontal(id: string) {
+    return this.#context.getLevelOf(id)?.direction === "horizontal";
+  }
+
   #onKeyDown(e: KeyboardEvent) {
     if (!this._grabbedId) return;
+
+    const key = this.#isHorizontal(this._grabbedId) ? horizontalKeys[e.key as MoveKey] : e.key;
 
     if (e.key === "Escape") {
       // Stops the modal or workspace the tree is in from closing too.
@@ -209,10 +223,10 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
       this.#cancel();
     } else if (moveKeys.includes(e.key) && e.shiftKey) {
       e.preventDefault();
-      this.#extend(e.key as MoveKey);
+      this.#extend(key as MoveKey);
     } else if (moveKeys.includes(e.key)) {
       e.preventDefault();
-      this.#move(e.key as MoveKey, this._grabbedId);
+      this.#move(key as MoveKey, this._grabbedId);
     }
   }
 
@@ -311,9 +325,7 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
       await this.updateComplete;
 
-      const focused = await this.shadowRoot
-        ?.querySelector<UiTreeLevelElement<T>>("ui-tree-level")
-        ?.focusHandle(focusId);
+      const focused = await this.#context.focusHandle(focusId);
 
       // The arrow keys only reach the tree while the handle has focus.
       if (!focused) {
@@ -332,23 +344,27 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
     this._announcement = message;
   }
 
+  override willUpdate(changed: Map<PropertyKey, unknown>) {
+    super.willUpdate(changed);
+
+    this.#context.setState<T>({
+      items: this.items,
+      maxDepth: this.maxDepth,
+      collapsedIds: this._collapsedIds,
+      selectedIds: this._selectedIds,
+      grabbedId: this._grabbedId,
+      legendId: this._grabbedId ? this.#getSelection()[0]?.id : this._focusedId,
+      renderItem: this.renderItem,
+      getItemLabel: this.getItemLabel,
+      canDrop: this.canDrop,
+      canInsert: this.canInsert,
+      readonly: this.readonly,
+    });
+  }
+
   override render() {
     return html`
-      <ui-tree-level
-        .items=${this.items}
-        .treeId=${this.#treeId}
-        .depth=${1}
-        .maxDepth=${this.maxDepth}
-        .collapsedIds=${this._collapsedIds}
-        .selectedIds=${this._selectedIds}
-        .grabbedId=${this._grabbedId}
-        .legendId=${this._grabbedId ? this.#getSelection()[0]?.id : this._focusedId}
-        .renderItem=${this.renderItem}
-        .getItemLabel=${this.getItemLabel}
-        .canDrop=${this.canDrop}
-        .canInsert=${this.canInsert}
-        ?readonly=${this.readonly}
-      ></ui-tree-level>
+      <ui-tree-level></ui-tree-level>
 
       <slot></slot>
 
