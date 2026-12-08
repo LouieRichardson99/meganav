@@ -3,6 +3,11 @@
   "name": "Meganav",
   "version": "5.0.0",
   "allowTelemetry": true,
+  "importmap": {
+    "imports": {
+      "@umbraco-community/meganav": "/App_Plugins/Meganav/index.js"
+    }
+  },
   "extensions": [
     {
       "type": "bundle",

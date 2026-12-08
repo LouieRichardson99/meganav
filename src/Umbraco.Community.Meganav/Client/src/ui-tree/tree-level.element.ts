@@ -5,7 +5,8 @@ import {
   UiTreeLevelChangeEvent,
   UiTreeToggleEvent,
 } from "./events.js";
-import { containsId, getDepth, type AnyTreeItem, type TreeItem } from "./tree.js";
+import { UI_TREE_CONTEXT, type UiTreeContext, type UiTreeState } from "./tree.context.js";
+import { containsId, getDepth, type AnyTreeItem } from "./tree.js";
 import { css, customElement, html, property, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbSorterController } from "@umbraco-cms/backoffice/sorter";
@@ -14,15 +15,22 @@ let grabOffsetX = 0;
 
 let shifting = false;
 
+// One list of items: the tree's top level, or the children of an item, rendered by the item wherever it likes.
 @customElement("ui-tree-level")
-export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitElement {
-  #sorter = new UmbSorterController<T, HTMLElement>(this, {
+export class UiTreeLevelElement extends UmbLitElement {
+  #sorter = new UmbSorterController<AnyTreeItem, HTMLElement>(this, {
     identifier: "UiTree",
     itemSelector: ".item",
     containerSelector: ".container",
     getUniqueOfElement: (element) => element.dataset.id,
     getUniqueOfModel: (item) => item.id,
     onRequestMove: ({ item }) => this.#canAccept(item),
+    resolvePlacement: ({ item, relatedModel, relatedRect, pointerX, pointerY, horizontalPlaceAfter }) => {
+      // Over an item with its children side by side inside it, the drag is for that list, not for placing it beside the item.
+      if (this.#isOverOwnList(item, relatedModel, relatedRect, pointerX, pointerY)) return null;
+
+      return this.#horizontal ? { placeAfter: horizontalPlaceAfter } : true;
+    },
     // Newer sorters pin the height of the list a drag starts in, which leaves a gap once the item moves to another list.
     onStart: () => this.shadowRoot?.querySelector<HTMLElement>(".container")?.style.removeProperty("min-height"),
     onChange: ({ model }) => {
@@ -33,8 +41,37 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
     },
   });
 
+  #context?: UiTreeContext;
+
+  #state?: UiTreeState<AnyTreeItem>;
+
+  #items: Array<AnyTreeItem> = [];
+
+  // The array the items were last taken from, so the sorter's own order isn't reset until the tree changes.
+  #source?: Array<AnyTreeItem>;
+
   constructor() {
     super();
+
+    this.consumeContext(UI_TREE_CONTEXT, (context) => {
+      this.#context?.unregister(this);
+      this.#context = context;
+
+      if (!context) return;
+
+      context.register(this);
+
+      this.observe(
+        context.state,
+        (state) => {
+          this.#state = state;
+          this.requestUpdate();
+        },
+        "uiTreeState",
+      );
+
+      this.observe(context.childLevelIds, () => this.requestUpdate(), "uiTreeChildLevelIds");
+    });
 
     this.addEventListener("dragstart", (e) => this.#onDragStart(e), {
       capture: true,
@@ -42,107 +79,108 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
     this.addEventListener("dragover", (e) => this.#onDragOver(e), {
       capture: true,
     });
+    this.addEventListener("dragover", () => this.#onDragOverEmpty());
   }
 
-  @property({ type: Array, attribute: false })
-  get items(): Array<T> {
+  override connectedCallback() {
+    super.connectedCallback();
+
+    this.#context?.register(this);
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+
+    this.#context?.unregister(this);
+  }
+
+  get items(): Array<AnyTreeItem> {
     return this.#items;
   }
 
-  set items(value: Array<T> | undefined) {
-    const oldValue = this.#items;
-
-    this.#items = value ?? [];
-    this.#sorter.setModel(this.#items);
-    this.requestUpdate("items", oldValue);
-  }
-
-  #items: Array<T> = [];
-
   @property({ attribute: false })
-  parent: T | null = null;
+  parent: AnyTreeItem | null = null;
 
   get parentId(): string | null {
     return this.parent?.id ?? null;
   }
 
-  @property({ attribute: false })
-  treeId?: string;
+  get depth() {
+    return this.#context?.getDepth(this.parentId) ?? 1;
+  }
 
-  @property({ type: Number })
-  depth = 1;
-
-  @property({ type: Number, attribute: false })
-  maxDepth?: number;
-
-  @property({ attribute: false })
-  collapsedIds: ReadonlySet<string> = new Set();
-
-  @property({ attribute: false })
-  selectedIds: ReadonlySet<string> = new Set();
-
-  @property({ attribute: false })
-  grabbedId?: string;
-
-  @property({ attribute: false })
-  legendId?: string;
-
-  @property({ attribute: false })
-  renderItem?: (item: T) => unknown;
-
-  @property({ attribute: false })
-  getItemLabel?: (item: T) => string;
-
-  @property({ attribute: false })
-  canDrop?: (item: T, parent: T | null) => boolean;
-
-  @property({ attribute: false })
-  canInsert?: (parent: T | null) => boolean;
+  @property({ reflect: true })
+  direction: "vertical" | "horizontal" = "vertical";
 
   @property({ type: Boolean, reflect: true })
-  readonly = false;
+  collapsed = false;
 
-  override updated(changed: Map<PropertyKey, unknown>) {
-    super.updated(changed);
+  get #horizontal() {
+    return this.direction === "horizontal";
+  }
 
-    if (changed.has("readonly")) {
-      if (this.readonly) {
-        this.#sorter.disable();
-      } else {
-        this.#sorter.enable();
-      }
+  get #readonly() {
+    return this.#state?.readonly ?? true;
+  }
+
+  override willUpdate(changed: Map<PropertyKey, unknown>) {
+    super.willUpdate(changed);
+
+    const source = this.#context?.getChildren(this.parentId);
+
+    if (source && source !== this.#source) {
+      this.#source = source;
+      this.#items = source;
+      this.#sorter.setModel(source);
+    }
+
+    this.collapsed = !!this.parent && !!this.#context?.isCollapsed(this.parent.id);
+
+    if (changed.has("parent")) {
+      this.toggleAttribute("nested", !!this.parent);
+      this.#context?.register(this);
+    }
+
+    if (this.#readonly) {
+      this.#sorter.disable();
+    } else {
+      this.#sorter.enable();
     }
   }
 
-  // The item may have just moved to another level, so each level is waited for before it's searched.
-  async focusHandle(id: string): Promise<boolean> {
-    await this.updateComplete;
-
+  focusHandle(id: string): boolean {
     const handle = this.shadowRoot?.querySelector<HTMLElement>(`.item[data-id="${id}"] > .row > .handle > .move`);
 
-    if (handle) {
-      handle.focus();
+    handle?.focus();
 
-      return true;
-    }
-
-    for (const level of this.shadowRoot?.querySelectorAll<UiTreeLevelElement<T>>(".children > ui-tree-level") ?? []) {
-      if (await level.focusHandle(id)) return true;
-    }
-
-    return false;
+    return !!handle;
   }
 
-  #canAccept(item: T): boolean {
-    const source = UmbSorterController.activeSorter?.getHostElement() as UiTreeLevelElement<T> | undefined;
+  #canAccept(item: AnyTreeItem): boolean {
+    const source = UmbSorterController.activeSorter?.getHostElement();
+    const canDrop = this.#state?.canDrop;
+    const maxDepth = this.#state?.maxDepth;
 
-    if (source?.treeId !== this.treeId) return false;
+    if (!(source instanceof UiTreeLevelElement) || source.#context !== this.#context) return false;
 
     if (containsId(item, this.parentId)) return false;
 
-    if (this.canDrop && !this.canDrop(item, this.parent)) return false;
+    if (canDrop && !canDrop(item, this.parent)) return false;
 
-    return !this.maxDepth || this.depth + getDepth(item) - 1 <= this.maxDepth;
+    return !maxDepth || this.depth + getDepth(item) - 1 <= maxDepth;
+  }
+
+  #isOverOwnList(item: AnyTreeItem, related: AnyTreeItem, rect: DOMRect, x: number, y: number) {
+    const level = this.#context?.getChildLevel(related.id);
+
+    if (!level || !level.#horizontal) return false;
+
+    // Its outer quarters are still for placing beside it, as its list could take any item.
+    const [start, size, pointer] = this.#horizontal ? [rect.left, rect.width, x] : [rect.top, rect.height, y];
+
+    if (pointer < start + size / 4 || pointer > start + (size * 3) / 4) return false;
+
+    return level.#canAccept(item);
   }
 
   #onDragStart(e: DragEvent) {
@@ -158,9 +196,9 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
   async #onDragOver(e: DragEvent) {
     const id = UmbSorterController.activeItem?.id as string | undefined;
     const index = this.#items.findIndex((item) => item.id === id);
-    const activeSorter = UmbSorterController.activeSorter as UmbSorterController<T, HTMLElement> | undefined;
+    const activeSorter = UmbSorterController.activeSorter as UmbSorterController<AnyTreeItem, HTMLElement> | undefined;
 
-    if (!id || index === -1 || !activeSorter || shifting) return;
+    if (!id || index === -1 || !activeSorter || shifting || this.#horizontal) return;
 
     const rect = this.#getItemElement(id)?.getBoundingClientRect();
 
@@ -183,16 +221,32 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
     }
   }
 
+  // An empty list has no items for the sorter to find, so dragging over it, or its Add button, moves the item into it.
+  async #onDragOverEmpty() {
+    const item = UmbSorterController.activeItem as AnyTreeItem | undefined;
+    const activeSorter = UmbSorterController.activeSorter as UmbSorterController<AnyTreeItem, HTMLElement> | undefined;
+
+    if (this.#items.length || !item || !activeSorter || shifting || !this.#canAccept(item)) return;
+
+    shifting = true;
+
+    try {
+      await this.#sorter.moveItemInModel(0, activeSorter);
+    } finally {
+      shifting = false;
+    }
+  }
+
   #getIndentTarget(index: number) {
     const previous = this.#items[index - 1];
 
     if (!previous) return undefined;
 
     const parent = this.#getItemElement(previous.id);
-    const level = parent?.querySelector<UiTreeLevelElement<T>>(":scope > .children > ui-tree-level");
+    const level = this.#context?.getChildLevel(previous.id);
 
-    // No level when the max depth is reached, and no boxes when the item is collapsed.
-    if (!parent || !level?.getClientRects().length) return undefined;
+    // No level when the item doesn't render its children, and no boxes when it's collapsed.
+    if (!parent || !level?.getClientRects().length || level.#horizontal) return undefined;
 
     return {
       level,
@@ -202,15 +256,15 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
   }
 
   #getOutdentTarget(index: number) {
-    if (index !== this.#items.length - 1) return undefined;
+    if (index !== this.#items.length - 1 || !this.parentId) return undefined;
 
-    const parent = this.closest<HTMLElement>(".item");
-    const root = parent?.getRootNode();
-    const host = root instanceof ShadowRoot ? root.host : undefined;
+    const level = this.#context?.getLevelOf(this.parentId);
 
-    if (!parent || !(host instanceof UiTreeLevelElement)) return undefined;
+    if (!level || level.#horizontal) return undefined;
 
-    const level = host as UiTreeLevelElement<T>;
+    const parent = level.#getItemElement(this.parentId);
+
+    if (!parent) return undefined;
 
     return {
       level,
@@ -223,34 +277,41 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
     return this.shadowRoot?.querySelector<HTMLElement>(`.item[data-id="${id}"]`) ?? undefined;
   }
 
-  #canNest(item: T) {
-    return !this.maxDepth || this.depth < this.maxDepth || item.children.length > 0;
+  // Without a `renderItem`, the tree is a plain list of labels, with each item's children below it.
+  #renderContent(item: AnyTreeItem, label: string) {
+    const renderItem = this.#state?.renderItem;
+
+    if (renderItem) return renderItem(item);
+
+    return html`${label}<ui-tree-level .parent=${item}></ui-tree-level>`;
   }
 
-  #renderItem(item: T, index: number, canInsert: boolean) {
-    const collapsed = this.collapsedIds.has(item.id);
-    const label = this.getItemLabel?.(item) ?? "";
+  #renderItem(item: AnyTreeItem, index: number, canInsert: boolean) {
+    const state = this.#state!;
+    const collapsed = !!this.#context?.isCollapsed(item.id);
+    const label = state.getItemLabel?.(item) ?? "";
     const classes = [
       "item",
-      this.selectedIds.has(item.id) ? "selected" : "",
-      item.id === this.grabbedId ? "grabbed" : "",
+      state.selectedIds.has(item.id) ? "selected" : "",
+      item.id === state.grabbedId ? "grabbed" : "",
     ];
 
     return html`
-      <div class=${classes.join(" ")} role="listitem" data-id=${item.id}>
+      <div class=${classes.join(" ")} part="item" role="listitem" data-id=${item.id}>
         ${
           canInsert
             ? html`<uui-button-inline-create
+                ?vertical=${this.#horizontal}
                 label=${this.localize.term("uiTree_insert")}
                 @click=${() => this.dispatchEvent(new UiTreeInsertEvent(this.parentId, index))}
               ></uui-button-inline-create>`
             : null
         }
 
-        <div class="row">
-          <div class="handle">
+        <div class="row" part="row">
+          <div class="handle" part="handle">
             ${
-              this.readonly
+              this.#readonly
                 ? null
                 : html`<uui-button
                     class="move"
@@ -265,9 +326,9 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
             }
           </div>
 
-          <div class="toggle">
+          <div class="toggle" part="toggle">
             ${
-              item.children.length
+              item.children.length && this.#context?.hasChildLevel(item.id)
                 ? html`<uui-button
                     compact
                     label=${this.localize.term(collapsed ? "uiTree_expand" : "uiTree_collapse", label)}
@@ -279,39 +340,16 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
             }
           </div>
 
-          <div class="content">${this.renderItem?.(item)}</div>
+          <div class="content" part="content">${this.#renderContent(item, label)}</div>
 
-          ${item.id === this.legendId ? this.#renderLegend() : null}
+          ${item.id === state.legendId ? this.#renderLegend() : null}
         </div>
-
-        ${
-          this.#canNest(item)
-            ? html`<div class="children" ?hidden=${collapsed}>
-                <ui-tree-level
-                  .items=${item.children}
-                  .parent=${item}
-                  .treeId=${this.treeId}
-                  .depth=${this.depth + 1}
-                  .maxDepth=${this.maxDepth}
-                  .collapsedIds=${this.collapsedIds}
-                  .selectedIds=${this.selectedIds}
-                  .grabbedId=${this.grabbedId}
-                  .legendId=${this.legendId}
-                  .renderItem=${this.renderItem}
-                  .getItemLabel=${this.getItemLabel}
-                  .canDrop=${this.canDrop}
-                  .canInsert=${this.canInsert}
-                  ?readonly=${this.readonly}
-                ></ui-tree-level>
-              </div>`
-            : null
-        }
       </div>
     `;
   }
 
   #renderLegend() {
-    if (!this.grabbedId) {
+    if (!this.#state?.grabbedId) {
       return html`
         <div class="legend" aria-hidden="true">
           <span>
@@ -322,25 +360,35 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
       `;
     }
 
+    const [along, across] = this.#horizontal
+      ? [
+          ["←", "→"],
+          ["↑", "↓"],
+        ]
+      : [
+          ["↑", "↓"],
+          ["←", "→"],
+        ];
+
     return html`
       <div class="legend" aria-hidden="true">
         <span>
-          <uui-key>↑</uui-key>
-          <uui-key>↓</uui-key>
+          <uui-key>${along[0]}</uui-key>
+          <uui-key>${along[1]}</uui-key>
           ${this.localize.term("general_move")}
         </span>
 
         <span>
-          <uui-key>←</uui-key>
-          <uui-key>→</uui-key>
+          <uui-key>${across[0]}</uui-key>
+          <uui-key>${across[1]}</uui-key>
           ${this.localize.term("uiTree_level")}
         </span>
 
         <span>
           <uui-keyboard-shortcut>
             <uui-key>shift</uui-key>
-            <uui-key>↑</uui-key>
-            <uui-key>↓</uui-key>
+            <uui-key>${along[0]}</uui-key>
+            <uui-key>${along[1]}</uui-key>
           </uui-keyboard-shortcut>
           ${this.localize.term("buttons_select")}
         </span>
@@ -359,13 +407,14 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
   }
 
   override render() {
-    const canInsert = !this.readonly && (this.canInsert?.(this.parent) ?? true);
+    // The container is always rendered, as the sorter looks for it when it connects.
+    const canInsert = !!this.#state && !this.#readonly && (this.#state.canInsert?.(this.parent) ?? true);
     const classes = ["container", this.parentId === null ? "root" : "nested", this.#items.length ? "" : "empty"];
 
     return html`
-      <div class=${classes.join(" ")} role=${this.#items.length ? "list" : "none"}>
+      <div class=${classes.join(" ")} part="container" role=${this.#items.length ? "list" : "none"}>
         ${repeat(
-          this.#items,
+          this.#state ? this.#items : [],
           (item) => item.id,
           (item, index) => this.#renderItem(item, index, canInsert),
         )}
@@ -377,6 +426,10 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
     css`
       :host {
         display: block;
+      }
+
+      :host([collapsed]) {
+        display: none;
       }
 
       .container {
@@ -481,6 +534,14 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
         justify-content: center;
       }
 
+      /* The item's content includes its children, so the handle and toggle line up with its first row instead. */
+      .row > .handle,
+      .row > .toggle {
+        align-self: flex-start;
+        align-items: center;
+        height: var(--ui-tree-row-height, var(--uui-size-16));
+      }
+
       .content {
         flex: 1 1 auto;
         min-width: 0;
@@ -490,12 +551,64 @@ export class UiTreeLevelElement<T extends TreeItem<T> = AnyTreeItem> extends Umb
         cursor: grab;
       }
 
-      .children {
-        padding-left: var(--uui-size-layout-2);
+      /* Children are rendered in their item's content, so they're pulled back to be indented one column from it. */
+      :host([nested]:not([direction="horizontal"])) {
+        margin-left: calc(var(--uui-size-layout-2) - var(--ui-tree-gutter));
       }
 
-      .children[hidden] {
+      /* Without items there'd be nothing to drag over, so an empty list side by side keeps some room to drop into. */
+      :host([nested][direction="horizontal"]) .container.empty {
+        min-height: var(--uui-size-layout-2);
+      }
+
+      :host([direction="horizontal"]) {
+        display: flex;
+        gap: var(--uui-size-space-4);
+      }
+
+      :host([direction="horizontal"][collapsed]) {
         display: none;
+      }
+
+      :host([direction="horizontal"]) .container {
+        flex: 1 1 auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: var(--uui-size-space-4);
+        min-width: 0;
+      }
+
+      :host([direction="horizontal"]) .item {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+
+      /* Items side by side have no room for the handle, which floats outside them as it's only shown when focused. */
+      :host([direction="horizontal"]) .item > .row > .handle {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        right: 100%;
+        z-index: 2;
+        align-items: center;
+        height: auto;
+      }
+
+      :host([direction="horizontal"]) .item > .row > .toggle {
+        display: none;
+      }
+
+      :host([direction="horizontal"]) .item > .row > .legend {
+        left: 0;
+        max-width: 100%;
+      }
+
+      :host([direction="horizontal"]) uui-button-inline-create {
+        top: 0;
+        bottom: 0;
+        left: calc(var(--uui-size-space-4) / -2);
+        right: auto;
+        height: auto;
       }
     `,
   ];

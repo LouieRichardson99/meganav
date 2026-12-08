@@ -351,3 +351,6 @@ MigrationBackup/
 
 # Ionide (cross platform F# VS Code tools) working folder
 .ionide/
+
+# Meganav client type declarations
+src/Umbraco.Community.Meganav/Client/types/
