@@ -1,0 +1,6 @@
+# Umbraco runtime data
+/umbraco/Data/
+/umbraco/Logs/
+/umbraco/models/
+/wwwroot/media/
+appsettings.Local.json
