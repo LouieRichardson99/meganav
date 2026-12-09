@@ -1,0 +1,20 @@
+{
+  "name": "My Nav",
+  "extensions": [
+    {
+      "type": "meganavItemView",
+      "alias": "MyNav.ItemView.Dropdown",
+      "name": "My Nav Dropdown View",
+      "element": "/App_Plugins/MyNav/dropdown-view.js",
+      "forItemTypeAlias": "dropdown"
+    },
+    {
+      "type": "meganavItemView",
+      "alias": "MyNav.ItemView.Column",
+      "name": "My Nav Column View",
+      "element": "/App_Plugins/MyNav/column-view.js",
+      "forItemTypeAlias": "megaColumn",
+      "weight": 100
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+<Project>
+  <!-- Set before the SDK props so each Umbraco version restores and builds into its own bin/obj -->
+  <PropertyGroup>
+    <UmbracoVersion Condition="'$(UmbracoVersion)' == ''">17</UmbracoVersion>
+    <BaseIntermediateOutputPath>obj\v$(UmbracoVersion)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin\v$(UmbracoVersion)\</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>
