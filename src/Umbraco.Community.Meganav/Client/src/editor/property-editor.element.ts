@@ -17,7 +17,7 @@ import type {
   UmbPropertyEditorConfigCollection,
   UmbPropertyEditorUiElement,
 } from "@umbraco-cms/backoffice/property-editor";
-import "./item.element.js";
+import "./tree.element.js";
 import "../ui-tree/tree.element.js";
 
 @customElement("meganav-property-editor")
@@ -51,9 +51,6 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
   readonly = false;
 
   @state()
-  private _items: Array<MeganavItem> = [];
-
-  @state()
   private _maxDepth?: number;
 
   #context = new MeganavEditorContext(this);
@@ -65,10 +62,7 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     super();
 
     // Whether items can be added depends on the item types and max items too, so any change renders again.
-    this.observe(this.#context.state, (state) => {
-      this._items = state.items;
-      this.requestUpdate();
-    });
+    this.observe(this.#context.state, () => this.requestUpdate());
 
     this.addEventListener(UiTreeInsertEvent.TYPE, (e) => {
       const { parentId, index } = e as UiTreeInsertEvent;
@@ -106,15 +100,16 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
   override render() {
     return html`
       <ui-tree
-        .items=${this._items}
+        .items=${this.#context.items}
         .maxDepth=${this._maxDepth}
-        .renderItem=${(item: MeganavItem) => html`<meganav-item .item=${item}></meganav-item>`}
         .getItemLabel=${(item: MeganavItem) => this.#context.getName(item) || this.localize.term("meganav_untitled")}
         .canDrop=${(item: MeganavItem, parent: MeganavItem | null) => this.#context.canDrop(item, parent)}
         .canInsert=${(parent: MeganavItem | null) => this.#context.canInsert(parent)}
         ?readonly=${this.readonly}
         @ui-tree-change=${(e: UiTreeChangeEvent<MeganavItem>) => this.#context.setItems(e.items)}
       >
+        <meganav-tree></meganav-tree>
+
         ${
           this.#context.canInsert(null)
             ? html`<uui-button
@@ -133,6 +128,10 @@ export class MeganavPropertyEditorElement extends UmbLitElement implements UmbPr
     css`
       :host {
         display: block;
+      }
+
+      #add {
+        margin-left: var(--ui-tree-gutter);
       }
     `,
   ];

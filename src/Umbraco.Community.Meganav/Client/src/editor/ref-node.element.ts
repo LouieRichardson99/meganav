@@ -7,6 +7,10 @@ export class MeganavRefNodeElement extends UUIRefNodeElement {
   static override styles = [
     ...UUIRefNodeElement.styles,
     css`
+      :host {
+        min-width: 0;
+      }
+
       #open-part {
         flex: 0 1 auto;
         width: auto;

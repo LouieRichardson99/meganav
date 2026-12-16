@@ -6,7 +6,6 @@ import { css, customElement, html, property, state, type PropertyValues } from "
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbExtensionsElementInitializer } from "@umbraco-cms/backoffice/extension-api";
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
-import "./item-children.element.js";
 import "./ref-node.element.js";
 
 @customElement("meganav-item")
@@ -58,7 +57,10 @@ export class MeganavItemElement extends UmbLitElement {
         umbExtensionsRegistry,
         "meganavItemView",
         (manifest) => isViewFor(manifest as ManifestMeganavItemView, alias),
-        (views) => (this._view = views[0]?.component as HTMLElement | undefined),
+        (views) => {
+          this._view = views[0]?.component as HTMLElement | undefined;
+          this.dispatchEvent(new Event("view-change"));
+        },
         "meganavItemViews",
         undefined,
         { single: true },
@@ -75,6 +77,10 @@ export class MeganavItemElement extends UmbLitElement {
       state: this.item.state ?? undefined,
       readonly: this.#context.readonly,
     };
+  }
+
+  get hasView() {
+    return !!this._view;
   }
 
   #getLabel(item: MeganavItem) {
@@ -186,8 +192,6 @@ export class MeganavItemElement extends UmbLitElement {
         }
         ${this.#renderActions(item, hidden)}
       </meganav-ref-node>
-
-      <meganav-item-children></meganav-item-children>
     `;
   }
 

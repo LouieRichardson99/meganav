@@ -54,26 +54,29 @@ Register a `meganavItemView` extension, with `forItemTypeAlias` set to one or mo
 ```json
 {
   "type": "meganavItemView",
-  "alias": "MyNav.ItemView.Column",
-  "name": "My Nav Column View",
-  "element": "/App_Plugins/MyNav/column-view.js",
-  "forItemTypeAlias": "column"
+  "alias": "MyNav.ItemView.Dropdown",
+  "name": "My Nav Dropdown View",
+  "element": "/App_Plugins/MyNav/dropdown-view.js",
+  "forItemTypeAlias": "dropdown"
 }
 ```
 
 `MEGANAV_ITEM_CONTEXT` has the item's actions: `add()` (a child), `edit()`, `editLink()`, `toggleVisibility()` and `remove()`.
 
-A view renders the item's children too. `<meganav-item-children>` renders them as Meganav does, so they can still be dragged, moved with the keyboard and added to. Set `direction="horizontal"` to lay them out side by side. A view can also render them its own way, or leave them out. Style them with the `container`, `item`, `row`, `handle`, `toggle` and `content` parts. To render an item without its actions, use `<meganav-item .item=${item} hide-actions>`.
+A view renders the item's children itself, with `<meganav-tree>`: the same element Meganav renders the top level and every other item's children with, so they can still be dragged, moved with the keyboard and added to. Put it wherever they should go, or leave it out. Set `direction="horizontal"` to lay them out side by side, e.g. as the columns of a dropdown, so dragging and the arrow keys go left and right. Style the list with `meganav-tree::part(list)`, and its items with the `row`, `handle`, `toggle` and `content` parts.
 
-For example, a column with a heading that edits its link, its links and an Add button:
+To show only some of the children, or split them into several lists, pass them in `items`: `<meganav-tree .items=${columns}>`. Each list can still be sorted, and items dragged or moved with the keyboard between them, keeping the children the list leaves out where they were.
+
+For example, a dropdown with a heading that edits its link, its columns side by side and an Add button. The view only renders its own content: Meganav renders the item around it.
 
 ```js
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { html } from "@umbraco-cms/backoffice/external/lit";
 import { MEGANAV_ITEM_CONTEXT } from "meganav";
 
-export default class MyNavColumnViewElement extends UmbLitElement {
+export default class MyNavDropdownViewElement extends UmbLitElement {
   static properties = {
+    item: { attribute: false },
     settings: { attribute: false },
     label: {},
   };
@@ -90,15 +93,17 @@ export default class MyNavColumnViewElement extends UmbLitElement {
     return html`
       <uui-button label=${this.settings?.heading || this.label} @click=${() => this.#item?.editLink()}></uui-button>
 
-      <meganav-item-children></meganav-item-children>
+      <meganav-tree direction="horizontal"></meganav-tree>
 
       <uui-button look="placeholder" label="Add" @click=${() => this.#item?.add()}></uui-button>
     `;
   }
 }
 
-customElements.define("my-nav-column-view", MyNavColumnViewElement);
+customElements.define("my-nav-dropdown-view", MyNavDropdownViewElement);
 ```
+
+A view doesn't render `meganav-item` for itself or its children. To show an item somewhere else in a view, outside a `meganav-tree` (e.g. a preview of its first child), use `<meganav-item .item=${item} hide-actions>`, which leaves its actions out.
 
 `meganav` is in the backoffice's import map, so views can import Meganav's API from it.
 

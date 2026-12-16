@@ -8,11 +8,12 @@ import {
 import {
   findItem,
   findParent,
-  getDepth,
+  getChildren,
   getLevel,
   getParentIds,
-  getSiblings,
+  mergeChildren,
   moveItems,
+  removeItem,
   setChildren,
   type AnyTreeItem,
   type TreeItem,
@@ -21,8 +22,15 @@ import { UiTreeContext } from "./tree.context.js";
 import { css, customElement, html, property, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import "./tree-level.element.js";
+import "./tree-node.element.js";
 
 type MoveKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight";
+
+// Where picked up items go: the index is in their new parent's children once they've been taken out of the tree.
+interface MoveTarget {
+  parentId: string | null;
+  index: number;
+}
 
 const moveKeys: ReadonlyArray<string> = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 
@@ -43,9 +51,6 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
   @property({ type: Number, attribute: false })
   maxDepth?: number;
-
-  @property({ attribute: false })
-  renderItem?: (item: T) => unknown;
 
   @property({ attribute: false })
   getItemLabel?: (item: T) => string;
@@ -89,12 +94,18 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
       e.stopPropagation();
 
+      // An item new to the parent is taken out of where it was first, as the level it left may not have changed yet.
+      const siblingIds = new Set(getChildren(this.items, parentId).map((item) => item.id));
+      const items = children
+        .filter((child) => !siblingIds.has(child.id))
+        .reduce((items, child) => removeItem(items, child.id), this.items);
+
       // A sorter's model can hold stale copies of its items when an item moves between levels
       // (it hasn't re-rendered since the other level changed), so only take the order from it
-      // and use the current version of each item from the tree.
-      const current = children.map((child) => findItem(this.items, child.id) ?? child);
+      // and use the current version of each item from the tree, without the items taken out.
+      const current = children.map((child) => findItem(items, child.id) ?? findItem(this.items, child.id) ?? child);
 
-      this.items = setChildren(this.items, parentId, current);
+      this.items = setChildren(items, parentId, mergeChildren(getChildren(items, parentId), current));
       this.dispatchEvent(new UiTreeChangeEvent(this.items));
     });
 
@@ -151,15 +162,22 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
     this._collapsedIds = next;
   }
 
-  // The picked up items in tree order. They're always siblings.
+  // The items in the same level as the item, which can be only some of its siblings.
+  #getList(id: string): Array<T> {
+    const level = this.#context.getLevelOf(id);
+
+    if (!level) return getChildren(this.items, findParent(this.items, id)?.id ?? null);
+
+    return level.items.map((item) => findItem(this.items, item.id)).filter((item) => !!item);
+  }
+
+  // The picked up items in the order they're shown. They're always in the same level.
   #getSelection(): Array<T> {
     const [first] = this._selectedIds;
 
     if (!first) return [];
 
-    return getSiblings(this.items, findParent(this.items, first)?.id ?? null).filter((item) =>
-      this._selectedIds.has(item.id),
-    );
+    return this.#getList(first).filter((item) => this._selectedIds.has(item.id));
   }
 
   #grab(id: string) {
@@ -181,9 +199,7 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
     const count = this._selectedIds.size;
     const item = this._grabbedId ? findItem(this.items, this._grabbedId) : undefined;
 
-    this._grabbedId = undefined;
-    this._selectedIds = new Set();
-    this.#grabbedFrom = [];
+    this.#release();
 
     if (!item) return;
 
@@ -201,10 +217,14 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
     await this.#setItems(this.#grabbedFrom, id);
 
+    this.#release();
+    this.#announce(this.localize.term("uiTree_cancelled"));
+  }
+
+  #release() {
     this._grabbedId = undefined;
     this._selectedIds = new Set();
     this.#grabbedFrom = [];
-    this.#announce(this.localize.term("uiTree_cancelled"));
   }
 
   #isHorizontal(id: string) {
@@ -234,7 +254,7 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
   #extend(key: MoveKey) {
     if (key !== "ArrowUp" && key !== "ArrowDown") return;
 
-    const siblings = getSiblings(this.items, findParent(this.items, this._grabbedId!)?.id ?? null);
+    const siblings = this.#getList(this._grabbedId!);
     const anchor = siblings.findIndex((sibling) => sibling.id === this._grabbedId);
     const extent = siblings.findIndex((sibling) => sibling.id === this.#extentId);
     const next = Math.min(Math.max(extent + (key === "ArrowUp" ? -1 : 1), 0), siblings.length - 1);
@@ -253,7 +273,9 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
     const target = this.#getMoveTarget(selection, key);
 
-    if (!target || !selection.every((item) => this.#canMove(item, target.parentId))) {
+    const parent = target?.parentId ? (findItem(this.items, target.parentId) ?? null) : null;
+
+    if (!target || !selection.every((item) => this.#context.canDrop(item, parent))) {
       this.#announce(this.localize.term("uiTree_cannotMove"));
 
       return;
@@ -267,7 +289,7 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
     await this.#setItems(moveItems(this.items, ids, target.parentId, target.index), focusId);
 
-    const siblings = getSiblings(this.items, target.parentId);
+    const siblings = this.#getList(ids[0]);
     const position = siblings.findIndex((sibling) => sibling.id === ids[0]) + 1;
     const level = getLevel(this.items, ids[0]);
 
@@ -278,41 +300,55 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
     );
   }
 
-  // Up and down move the items past the sibling above or below, and out of their parent at either end.
-  // Right nests them as the last children of the item above, and left moves them out to after their parent.
-  // The index is where they go once they've been taken out of the tree.
-  #getMoveTarget(selection: Array<T>, key: MoveKey): { parentId: string | null; index: number } | undefined {
-    const parent = findParent(this.items, selection[0].id);
+  // Up and down move the items past the item above or below in their level, on into the parent's level before or
+  // after it at either end, and out of their parent when there's none. Right nests them as the last children of the
+  // item above, and left moves them out to after their parent.
+  #getMoveTarget(selection: Array<T>, key: MoveKey): MoveTarget | undefined {
+    const ids = selection.map((item) => item.id);
+    const remaining = ids.reduce((next, id) => removeItem(next, id), this.items);
+    const parent = findParent(this.items, ids[0]);
     const parentId = parent?.id ?? null;
-    const siblings = getSiblings(this.items, parentId);
-    const first = siblings.indexOf(selection[0]);
-    const last = siblings.indexOf(selection[selection.length - 1]);
-    const grandparentId = parent ? (findParent(this.items, parent.id)?.id ?? null) : null;
-    const parentIndex = parent ? getSiblings(this.items, grandparentId).indexOf(parent) : -1;
+    const siblings = getChildren(remaining, parentId);
+    const indexOf = (id: string) => siblings.findIndex((sibling) => sibling.id === id);
+    const list = this.#getList(ids[0]);
+    const first = list.findIndex((item) => item.id === ids[0]);
+    const last = list.findIndex((item) => item.id === ids[ids.length - 1]);
+    const level = this.#context.getLevelOf(ids[0]);
+    const levels = this.#context.getLevels(parentId);
+    const previousLevel = level ? levels[levels.indexOf(level) - 1] : undefined;
+    const nextLevel = level ? levels[levels.indexOf(level) + 1] : undefined;
+    const grandparentId = parent ? (findParent(remaining, parent.id)?.id ?? null) : null;
+    const parentIndex = parent ? getChildren(remaining, grandparentId).findIndex((item) => item.id === parent.id) : -1;
     const before = parent ? { parentId: grandparentId, index: parentIndex } : undefined;
     const after = parent ? { parentId: grandparentId, index: parentIndex + 1 } : undefined;
 
     switch (key) {
-      case "ArrowUp":
-        return first > 0 ? { parentId, index: first - 1 } : before;
-      case "ArrowDown":
-        return last < siblings.length - 1 ? { parentId, index: last + 2 - selection.length } : after;
+      case "ArrowUp": {
+        if (first > 0) return { parentId, index: indexOf(list[first - 1].id) };
+
+        if (!previousLevel) return before;
+
+        const end = previousLevel.items[previousLevel.items.length - 1];
+
+        return { parentId, index: end ? indexOf(end.id) + 1 : siblings.length };
+      }
+      case "ArrowDown": {
+        if (last < list.length - 1) return { parentId, index: indexOf(list[last + 1].id) + 1 };
+
+        if (!nextLevel) return after;
+
+        const start = nextLevel.items[0];
+
+        return { parentId, index: start ? indexOf(start.id) : siblings.length };
+      }
       case "ArrowRight": {
-        const previous = siblings[first - 1];
+        const previous = list[first - 1];
 
         return previous ? { parentId: previous.id, index: previous.children.length } : undefined;
       }
       case "ArrowLeft":
         return after;
     }
-  }
-
-  #canMove(item: T, parentId: string | null) {
-    const parent = parentId ? (findItem(this.items, parentId) ?? null) : null;
-
-    if (this.canDrop && !this.canDrop(item, parent)) return false;
-
-    return !this.maxDepth || (parent ? getLevel(this.items, parent.id) : 0) + getDepth(item) <= this.maxDepth;
   }
 
   // Moving a row loses its focus, so it's given back once the levels have rendered.
@@ -354,7 +390,6 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
       selectedIds: this._selectedIds,
       grabbedId: this._grabbedId,
       legendId: this._grabbedId ? this.#getSelection()[0]?.id : this._focusedId,
-      renderItem: this.renderItem,
       getItemLabel: this.getItemLabel,
       canDrop: this.canDrop,
       canInsert: this.canInsert,
@@ -364,8 +399,6 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
 
   override render() {
     return html`
-      <ui-tree-level></ui-tree-level>
-
       <slot></slot>
 
       <div id="announcement" role="status">${this._announcement}</div>
@@ -381,10 +414,6 @@ export class UiTreeElement<T extends TreeItem<T> = AnyTreeItem> extends UmbLitEl
         display: flex;
         flex-direction: column;
         gap: var(--uui-size-space-2);
-      }
-
-      ::slotted(*) {
-        margin-left: var(--ui-tree-gutter);
       }
 
       #announcement {

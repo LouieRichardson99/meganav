@@ -3,10 +3,7 @@ export interface TreeItem<T> {
   children: Array<T>;
 }
 
-export type AnyTreeItem = {
-  id: string;
-  children: Array<AnyTreeItem>;
-};
+export type AnyTreeItem = TreeItem<AnyTreeItem>;
 
 export function findItem<T extends TreeItem<T>>(items: Array<T>, id: string): T | undefined {
   for (const item of items) {
@@ -60,13 +57,13 @@ export function setChildren<T extends TreeItem<T>>(
   parentId: string | null,
   children: Array<T>,
 ): Array<T> {
-  if (parentId === null) return [...children];
+  if (parentId === null) return children;
 
   return items.map((item) =>
     item.id === parentId
       ? {
           ...item,
-          children: [...children],
+          children,
         }
       : {
           ...item,
@@ -81,7 +78,7 @@ export function insertItem<T extends TreeItem<T>>(
   index: number,
   newItem: T,
 ): Array<T> {
-  const next = [...getSiblings(items, parentId)];
+  const next = [...getChildren(items, parentId)];
 
   next.splice(index < 0 ? next.length : index, 0, newItem);
 
@@ -96,14 +93,40 @@ export function moveItems<T extends TreeItem<T>>(
 ): Array<T> {
   const moving = ids.map((id) => findItem(items, id)).filter((item) => !!item);
   const remaining = ids.reduce((next, id) => removeItem(next, id), items);
-  const siblings = [...getSiblings(remaining, parentId)];
+  const siblings = [...getChildren(remaining, parentId)];
 
   siblings.splice(index, 0, ...moving);
 
   return setChildren(remaining, parentId, siblings);
 }
 
-export function getSiblings<T extends TreeItem<T>>(items: Array<T>, parentId: string | null): Array<T> {
+// A level can show only some of its parent's children, so its new order is put back in the places its items held,
+// leaving the others where they were. An item new to it goes next to the one before it, or the one after it. An item
+// that left it stays where it is, as it was moved to another level, which puts it in its new place.
+export function mergeChildren<T extends TreeItem<T>>(siblings: Array<T>, next: Array<T>): Array<T> {
+  const siblingIds = new Set(siblings.map((item) => item.id));
+  const kept = next.filter((item) => siblingIds.has(item.id));
+  const keptIds = new Set(kept.map((item) => item.id));
+  const result = siblings.map((sibling) => (keptIds.has(sibling.id) ? kept.shift()! : sibling));
+
+  next.forEach((item, index) => {
+    if (keptIds.has(item.id)) return;
+
+    const before = next[index - 1];
+    const after = next.slice(index + 1).find((other) => keptIds.has(other.id));
+    const position = before
+      ? result.findIndex((other) => other.id === before.id) + 1
+      : after
+        ? result.findIndex((other) => other.id === after.id)
+        : result.length;
+
+    result.splice(position, 0, item);
+  });
+
+  return result;
+}
+
+export function getChildren<T extends TreeItem<T>>(items: Array<T>, parentId: string | null): Array<T> {
   return parentId === null ? items : (findItem(items, parentId)?.children ?? []);
 }
 
